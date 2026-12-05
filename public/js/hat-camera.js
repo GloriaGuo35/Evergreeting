@@ -1,8 +1,3 @@
-// Live webcam preview with a Santa hat on every face, hand-gesture effects,
-// and photo capture. A capture returns the photo (with hats and effects), a
-// transparent cut-out of the person (used to put two people in one "together"
-// picture) and where the face is.
-
 import { Effects } from '/js/fx/effects.js';
 import { GestureEngine } from '/js/fx/gestures.js';
 import { sfx } from '/js/fx/sounds.js';
@@ -13,9 +8,17 @@ const FACE_MODEL = '/models/face_landmarker.task';
 const SEGMENT_MODEL = '/models/selfie_segmenter.tflite';
 const HAND_MODEL = '/models/hand_landmarker.task';
 
-// 10: upper forehead; 234/454: face sides; 33/263: outer eye corners; 152: chin.
-const LANDMARK = { forehead: 10, leftSide: 234, rightSide: 454, leftEye: 33, rightEye: 263, chin: 152 };
+const LANDMARK = { forehead: 10, leftSide: 234, rightSide: 454, leftEye: 33, rightEye: 263, nose: 1 };
 const SMOOTHING_ALPHA = 0.5;
+
+export const ACCESSORIES = [
+  { id: 'santa', name: 'Santa hat' },
+  { id: 'reindeer', name: 'Reindeer' },
+  { id: 'tree', name: 'Christmas tree' },
+  { id: 'elf', name: 'Elf hat' },
+  { id: 'snowman', name: 'Snowman' },
+  { id: 'candycane', name: 'Candy canes' },
+];
 
 let visionPromise;
 let faceLandmarkerPromise;
@@ -88,11 +91,15 @@ export function computeHatTransform(landmarks, w, h) {
   const angle = Math.atan2((eyeRight.y - eyeLeft.y) * h, (eyeRight.x - eyeLeft.x) * w);
   // Rotate local up (0, -offset) into image space: (sin(angle), -cos(angle)) * offset.
   const offset = width * 0.25;
+  const x = forehead.x * w + Math.sin(angle) * offset;
+  const y = forehead.y * h - Math.cos(angle) * offset;
+  const nose = landmarks[LANDMARK.nose];
+  const dx = nose.x * w - x;
+  const dy = nose.y * h - y;
   return {
-    x: forehead.x * w + Math.sin(angle) * offset,
-    y: forehead.y * h - Math.cos(angle) * offset,
-    width,
-    angle,
+    x, y, width, angle,
+    noseX: (dx * Math.cos(angle) + dy * Math.sin(angle)) / width,
+    noseY: (-dx * Math.sin(angle) + dy * Math.cos(angle)) / width,
   };
 }
 
@@ -151,6 +158,239 @@ export function drawHat(ctx, width) {
   ctx.restore();
 }
 
+function dot(ctx, x, y, radius, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function star(ctx, x, y, radius, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = i * Math.PI / 5 - Math.PI / 2;
+    const r = radius * (i % 2 ? 0.45 : 1);
+    const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+}
+
+function headband(ctx, color) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 0.065;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-0.43, 0.08);
+  ctx.quadraticCurveTo(0, -0.14, 0.43, 0.08);
+  ctx.stroke();
+}
+
+function holly(ctx, x, y) {
+  ctx.fillStyle = '#3e8858';
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.ellipse(x + side * 0.07, y - 0.035, 0.095, 0.036, side * -0.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  dot(ctx, x - 0.025, y, 0.033, '#e34b4a');
+  dot(ctx, x + 0.032, y + 0.008, 0.035, '#be2c3b');
+  dot(ctx, x, y - 0.042, 0.032, '#f47764');
+}
+
+function drawReindeer(ctx, noseX, noseY) {
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.scale(side, 1);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#ba8150';
+    ctx.lineWidth = 0.065;
+    ctx.beginPath();
+    ctx.moveTo(0.25, -0.02);
+    ctx.bezierCurveTo(0.3, -0.22, 0.48, -0.34, 0.37, -0.72);
+    ctx.moveTo(0.4, -0.48);
+    ctx.lineTo(0.24, -0.59);
+    ctx.lineTo(0.23, -0.71);
+    ctx.moveTo(0.4, -0.39);
+    ctx.lineTo(0.54, -0.5);
+    ctx.lineTo(0.55, -0.62);
+    ctx.stroke();
+    ctx.strokeStyle = '#e3b77c';
+    ctx.lineWidth = 0.018;
+    ctx.beginPath();
+    ctx.moveTo(0.27, -0.06);
+    ctx.quadraticCurveTo(0.44, -0.35, 0.37, -0.67);
+    ctx.stroke();
+    ctx.fillStyle = '#a56d43';
+    ctx.beginPath();
+    ctx.ellipse(0.44, -0.08, 0.15, 0.073, -0.55, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#edbea3';
+    ctx.beginPath();
+    ctx.ellipse(0.45, -0.085, 0.1, 0.036, -0.55, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  headband(ctx, '#8d513b');
+  holly(ctx, -0.26, -0.05);
+  const nose = ctx.createRadialGradient(noseX - 0.035, noseY - 0.04, 0.005, noseX, noseY, 0.102);
+  nose.addColorStop(0, '#ff9c86');
+  nose.addColorStop(0.4, '#ed4b47');
+  nose.addColorStop(1, '#af2034');
+  dot(ctx, noseX, noseY, 0.1, nose);
+  dot(ctx, noseX - 0.029, noseY - 0.036, 0.023, '#fff3dbbd');
+}
+
+function drawTreeHat(ctx) {
+  ctx.fillStyle = '#9c643e';
+  ctx.fillRect(-0.065, -0.07, 0.13, 0.14);
+  const green = ctx.createLinearGradient(-0.4, -0.5, 0.4, 0);
+  green.addColorStop(0, '#69ad78');
+  green.addColorStop(0.55, '#2f8059');
+  green.addColorStop(1, '#19593f');
+  ctx.fillStyle = green;
+  ctx.beginPath();
+  ctx.moveTo(0, -0.72);
+  ctx.lineTo(0.22, -0.43);
+  ctx.lineTo(0.13, -0.43);
+  ctx.lineTo(0.34, -0.19);
+  ctx.lineTo(0.23, -0.19);
+  ctx.lineTo(0.47, 0.06);
+  ctx.quadraticCurveTo(0, 0.17, -0.47, 0.06);
+  ctx.lineTo(-0.23, -0.19);
+  ctx.lineTo(-0.34, -0.19);
+  ctx.lineTo(-0.13, -0.43);
+  ctx.lineTo(-0.22, -0.43);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#f6d484';
+  ctx.lineWidth = 0.019;
+  ctx.beginPath();
+  ctx.moveTo(-0.13, -0.46);
+  ctx.quadraticCurveTo(-0.02, -0.37, 0.2, -0.35);
+  ctx.moveTo(-0.25, -0.23);
+  ctx.quadraticCurveTo(-0.04, -0.1, 0.35, -0.08);
+  ctx.stroke();
+  for (const [x, y, color] of [[-0.09, -0.36, '#ec6c5b'], [0.13, -0.2, '#f5d88b'], [-0.23, -0.04, '#f5d88b'], [0.25, 0.025, '#ed695f'], [0.015, -0.025, '#faf2dc']]) {
+    dot(ctx, x, y, 0.036, color);
+    dot(ctx, x - 0.009, y - 0.01, 0.01, '#ffffffb3');
+  }
+  star(ctx, 0, -0.73, 0.095, '#ffe09a');
+}
+
+function drawElfHat(ctx) {
+  const green = ctx.createLinearGradient(-0.4, -0.3, 0.35, 0.05);
+  green.addColorStop(0, '#61a76b');
+  green.addColorStop(1, '#236443');
+  ctx.fillStyle = green;
+  ctx.beginPath();
+  ctx.moveTo(-0.43, 0);
+  ctx.bezierCurveTo(-0.38, -0.36, -0.21, -0.77, 0.04, -0.75);
+  ctx.bezierCurveTo(0.25, -0.72, 0.29, -0.48, 0.47, -0.44);
+  ctx.quadraticCurveTo(0.19, -0.38, 0.1, -0.5);
+  ctx.quadraticCurveTo(0.23, -0.19, 0.42, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#c94c49';
+  ctx.beginPath();
+  ctx.moveTo(-0.45, -0.06);
+  ctx.lineTo(0.45, -0.06);
+  ctx.lineTo(0.44, 0.04);
+  for (let i = 4; i >= 0; i--) {
+    ctx.lineTo(-0.36 + i * 0.18, 0.16);
+    ctx.lineTo(-0.45 + i * 0.18, 0.04);
+  }
+  ctx.closePath();
+  ctx.fill();
+  for (let i = 0; i < 5; i++) dot(ctx, -0.36 + i * 0.18, 0.15, 0.025, '#f6d388');
+  dot(ctx, 0.47, -0.44, 0.071, '#e5b956');
+  dot(ctx, 0.447, -0.465, 0.022, '#fff0b2');
+  ctx.strokeStyle = '#94702f';
+  ctx.lineWidth = 0.012;
+  ctx.beginPath();
+  ctx.moveTo(0.45, -0.412);
+  ctx.lineTo(0.49, -0.412);
+  ctx.stroke();
+}
+
+function drawSnowmanHat(ctx) {
+  const charcoal = ctx.createLinearGradient(-0.3, 0, 0.3, 0);
+  charcoal.addColorStop(0, '#253541');
+  charcoal.addColorStop(0.35, '#4c626c');
+  charcoal.addColorStop(1, '#18272f');
+  ctx.fillStyle = charcoal;
+  ctx.beginPath();
+  ctx.moveTo(-0.3, 0);
+  ctx.lineTo(-0.34, -0.55);
+  ctx.quadraticCurveTo(0, -0.64, 0.34, -0.55);
+  ctx.lineTo(0.3, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#dc6255';
+  ctx.fillRect(-0.31, -0.17, 0.62, 0.14);
+  ctx.fillStyle = '#253842';
+  ctx.beginPath();
+  ctx.ellipse(0, 0.01, 0.49, 0.075, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#ecf6ed';
+  ctx.lineWidth = 0.035;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-0.3, -0.55);
+  ctx.quadraticCurveTo(0, -0.62, 0.3, -0.55);
+  ctx.stroke();
+  holly(ctx, 0.22, -0.105);
+  star(ctx, -0.13, -0.36, 0.054, '#edf8ef');
+}
+
+function drawCandyCanes(ctx) {
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.translate(side * 0.21, -0.025);
+    ctx.rotate(side * 0.24);
+    ctx.lineWidth = 0.085;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#fff6e6';
+    const cane = new Path2D();
+    cane.moveTo(0, 0);
+    cane.lineTo(0, -0.49);
+    cane.arc(side * 0.1, -0.49, 0.1, side === 1 ? Math.PI : 0, side === 1 ? Math.PI * 2 : -Math.PI, side === -1);
+    cane.lineTo(side * 0.2, -0.41);
+    ctx.stroke(cane);
+    ctx.strokeStyle = '#e15752';
+    ctx.lineCap = 'butt';
+    ctx.setLineDash([0.047, 0.058]);
+    ctx.stroke(cane);
+    ctx.restore();
+  }
+  headband(ctx, '#d6b775');
+  ctx.fillStyle = '#d94f4e';
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(0, -0.035);
+    ctx.bezierCurveTo(side * 0.25, -0.24, side * 0.27, 0.13, 0, 0.035);
+    ctx.fill();
+  }
+  dot(ctx, 0, 0, 0.045, '#f08067');
+}
+
+export function drawAccessory(ctx, width, id, { noseX = 0, noseY = 0.5 } = {}) {
+  if (id === 'santa') return drawHat(ctx, width);
+  ctx.save();
+  ctx.scale(width, width);
+  switch (id) {
+    case 'reindeer': drawReindeer(ctx, noseX, noseY); break;
+    case 'tree': drawTreeHat(ctx); break;
+    case 'elf': drawElfHat(ctx); break;
+    case 'snowman': drawSnowmanHat(ctx); break;
+    case 'candycane': drawCandyCanes(ctx); break;
+  }
+  ctx.restore();
+}
+
 function drawIdle(ctx, w, h) {
   const gradient = ctx.createRadialGradient(w / 2, h * 0.43, 15, w / 2, h * 0.43, w * 0.64);
   gradient.addColorStop(0, '#294538');
@@ -171,6 +411,7 @@ export class HatCamera {
     this.onGesture = onGesture;
     this.debug = debug;
     this.gestures = gestures;
+    this.setAccessory('santa');
     this.fx = new Effects(canvas.width, canvas.height);
     this.engine = new GestureEngine();
     this.hands = [];
@@ -192,6 +433,13 @@ export class HatCamera {
   }
 
   get live() { return this.running; }
+
+  setAccessory(id) {
+    const accessory = ACCESSORIES.find(item => item.id === id);
+    if (!accessory) throw new Error('Choose one of the six festive accessories.');
+    this.accessory = id;
+    this.canvas.setAttribute('aria-label', `Mirrored camera preview with ${accessory.name} on each face`);
+  }
 
   async start() {
     if (this.running) return;
@@ -225,7 +473,7 @@ export class HatCamera {
       if (this.running) this.onStatus({ state: 'live', faces: 0 });
     } catch (error) {
       console.warn('Face model unavailable:', error);
-      if (this.running) this.onStatus({ state: 'nomodel', message: 'Couldn’t load the hat magic. You can still take a photo.' });
+      if (this.running) this.onStatus({ state: 'nomodel', message: 'Couldn’t load the festive accessories. You can still take a photo.' });
     }
     // The cut-out model is only needed when a photo is taken; fetch it quietly now.
     loadSegmenter().catch(error => console.warn('Segmenter unavailable:', error));
@@ -258,6 +506,8 @@ export class HatCamera {
         x: previous.x + SMOOTHING_ALPHA * (t.x - previous.x),
         y: previous.y + SMOOTHING_ALPHA * (t.y - previous.y),
         width: previous.width + SMOOTHING_ALPHA * (t.width - previous.width),
+        noseX: previous.noseX + SMOOTHING_ALPHA * (t.noseX - previous.noseX),
+        noseY: previous.noseY + SMOOTHING_ALPHA * (t.noseY - previous.noseY),
         angle: Math.atan2(Math.sin(angle), Math.cos(angle)),
       };
     }
@@ -266,18 +516,18 @@ export class HatCamera {
   }
 
   // Draws in mirrored space so the preview behaves like a selfie camera.
-  paint(ctx, { video = true, hats = true, effects = true, ui = false } = {}) {
+  paint(ctx, { video = true, accessories = true, effects = true, ui = false } = {}) {
     const { width: w, height: h } = this.canvas;
     ctx.save();
     ctx.translate(w, 0);
     ctx.scale(-1, 1);
     if (video) ctx.drawImage(this.video, 0, 0, w, h);
-    if (hats) {
+    if (accessories) {
       for (const t of this.transforms) {
         ctx.save();
         ctx.translate(t.x, t.y);
         ctx.rotate(t.angle);
-        drawHat(ctx, t.width);
+        drawAccessory(ctx, t.width, this.accessory, t);
         ctx.restore();
       }
     }
@@ -465,10 +715,13 @@ export class HatCamera {
 
     let cutout = null;
     if (wantCutout) try {
-      const segmenter = await Promise.race([loadSegmenter(), new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 8000))]);
       const raw = make();
       const rawCtx = raw.getContext('2d', { willReadFrequently: true });
-      this.paint(rawCtx, { hats: false, effects: false });
+      this.paint(rawCtx, { accessories: false, effects: false });
+      const accessoryLayer = make();
+      this.paint(accessoryLayer.getContext('2d'), { video: false, effects: false });
+      // Keep the cut-out and accessories on the captured frame while the model loads.
+      const segmenter = await Promise.race([loadSegmenter(), new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 8000))]);
       const result = segmenter.segment(raw);
       const masks = result.confidenceMasks || [];
       const values = masks.length ? masks[0].getAsFloat32Array() : null;
@@ -495,7 +748,7 @@ export class HatCamera {
         const cut = make();
         const cutCtx = cut.getContext('2d');
         cutCtx.putImageData(image, 0, 0);
-        this.paint(cutCtx, { video: false, effects: false });
+        cutCtx.drawImage(accessoryLayer, 0, 0);
         cutout = cut.toDataURL('image/png');
       }
       result.close?.();

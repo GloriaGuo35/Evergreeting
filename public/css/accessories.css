@@ -1,0 +1,122 @@
+.accessory-picker {
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.accessory-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.accessory-picker-panel .accessory-options {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.accessory-heading {
+  margin: 0 0 10px;
+  color: var(--gold);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+}
+
+.accessory-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+  min-height: 44px;
+  padding: 7px 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--cream);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.accessory-option:hover:not(:disabled) {
+  border-color: var(--red);
+  background: var(--panel);
+}
+
+.accessory-option[aria-pressed="true"] {
+  border-color: var(--gold);
+  box-shadow: inset 0 0 0 1px var(--gold);
+  background: var(--panel);
+}
+
+.accessory-option:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
+}
+
+.accessory-option:disabled {
+  cursor: not-allowed;
+  opacity: .65;
+}
+
+.accessory-icon {
+  display: block;
+  width: 76px;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+
+.accessory-name {
+  flex: 1;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.accessory-selected {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 5px;
+  color: var(--gold);
+  font-size: 9px;
+  line-height: 1.4;
+  visibility: hidden;
+}
+
+.accessory-selected::before {
+  content: "";
+  width: 8px;
+  height: 5px;
+  border-left: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg) translateY(-1px);
+}
+
+.accessory-option[aria-pressed="true"] .accessory-selected {
+  visibility: visible;
+}
+
+.accessory-help {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+@container (max-width: 310px) {
+  .accessory-picker-panel .accessory-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 180px) {
+  .accessory-options,
+  .accessory-picker-panel .accessory-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

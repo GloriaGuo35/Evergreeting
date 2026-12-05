@@ -4,9 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#10241f">
-  <meta name="description" content="A little holiday magic, live from your webcam. Try on a Santa hat and take a festive snapshot. No uploads, no sign-up.">
+  <meta name="description" content="A little holiday magic, live from your webcam. Choose a festive look and take a holiday snapshot. No uploads, no sign-up.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%23e96852' d='M5 29Q9 2 28 7L36 20Q27 14 26 26Z'/%3E%3Crect x='3' y='26' width='28' height='9' rx='4' fill='%23fff4de'/%3E%3Ccircle cx='35' cy='21' r='5' fill='%23fff4de'/%3E%3C/svg%3E">
   <title>Evergreetings — A little holiday magic</title>
+  <link rel="stylesheet" href="/css/accessories.css">
   <style>
     :root { color-scheme: dark; --bg: #10241f; --panel: #162e27; --cream: #f6f0df; --muted: #a8bab0; --line: #ffffff1c; --red: #ee7963; --gold: #d9bf87; --green: #aed2a8; }
     * { box-sizing: border-box; }
@@ -67,12 +68,6 @@
     .snapshot:hover:not(:disabled) { background: #fff; }
     aside { padding-top: 4px; }
     .section-label { color: var(--muted); text-transform: uppercase; letter-spacing: 2px; font-size: 10px; font-weight: 600; margin: 0 0 13px; }
-    .filter-card { border: 1px solid #b3c5a94a; border-radius: 10px; padding: 17px; background: #bbd1a708; display: flex; align-items: center; gap: 13px; }
-    .hat-icon { width: 47px; height: 47px; stroke: none; }
-    .filter-name { font: 20px Georgia, serif; margin: 0 0 4px; }
-    .active-label { color: var(--green); font-size: 9px; letter-spacing: 1.5px; text-transform: uppercase; display: flex; align-items: center; gap: 6px; }
-    .active-label::before { content: ""; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
-    .filter-check { color: var(--green); width: 17px; margin-left: auto; }
     .guide { padding: 26px 0 22px; border-bottom: 1px solid var(--line); }
     .guide h2 { font: 23px/1.25 Georgia, serif; letter-spacing: -.4px; margin: 0 0 18px; }
     .guide ol { list-style: none; padding: 0; margin: 0; display: grid; gap: 17px; counter-reset: steps; }
@@ -94,7 +89,7 @@
     #announcement { min-height: 18px; color: var(--green); font-size: 11px; margin: 0; }
     @media (max-width: 850px) { .shell { padding: 0 24px; } .workspace { gap: 24px; grid-template-columns: minmax(0, 640px) 220px; } .stage-center h2 { font-size: 24px; } .camera-art { width: 72px; height: 72px; margin-bottom: 15px; } }
     @media (max-width: 720px) { .shell { max-width: 688px; } header { min-height: 76px; } .header-note { font-size: 8px; letter-spacing: 1px; } main { padding-top: 28px; } .workspace { grid-template-columns: 1fr; gap: 20px; } .intro-sparkle { display: none; } aside { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; } .filter-section { grid-column: 1; } .guide { grid-column: 2; grid-row: 1 / 4; padding: 0; border: 0; } .up-next { grid-column: 1; } .debug-button { grid-column: 1; align-self: start; } .privacy { margin-top: 26px; } }
-    @media (max-width: 420px) { .shell { padding: 0 18px; } .wordmark { font-size: 22px; } .header-note svg { display: none; } h1 { font-size: 35px; } .intro p { max-width: 260px; font-size: 12px; } .stage-center { inset: 45px 14px 15px; } .camera-art { width: 48px; height: 48px; margin-bottom: 12px; } .camera-art > svg { width: 25px; height: 25px; } .camera-art .little-star { width: 16px; height: 16px; } .stage-center h2 { font-size: 22px; margin-bottom: 7px; } .stage-center p { font-size: 10px; margin-bottom: 12px; max-width: 250px; } .primary { min-height: 38px; padding: 8px 18px; } .camera-notice { display: none; } .stage-top { top: 12px; left: 12px; right: 12px; } .status-pill { font-size: 8px; padding: 4px 7px; } .resolution { font-size: 8px; } .toolbar-note { font-size: 9px; } .snapshot { font-size: 11px; padding: 8px 11px; } aside { grid-template-columns: 1fr; } .guide { grid-column: 1; grid-row: auto; padding: 22px 0 4px; } .filter-card { padding: 12px 16px; } .up-next { margin: 15px 0; } footer { font-size: 8px; } footer .footer-signoff { font-size: 12px; } }
+    @media (max-width: 420px) { .shell { padding: 0 18px; } .wordmark { font-size: 22px; } .header-note svg { display: none; } h1 { font-size: 35px; } .intro p { max-width: 260px; font-size: 12px; } .stage-center { inset: 45px 14px 15px; } .camera-art { width: 48px; height: 48px; margin-bottom: 12px; } .camera-art > svg { width: 25px; height: 25px; } .camera-art .little-star { width: 16px; height: 16px; } .stage-center h2 { font-size: 22px; margin-bottom: 7px; } .stage-center p { font-size: 10px; margin-bottom: 12px; max-width: 250px; } .primary { min-height: 38px; padding: 8px 18px; } .camera-notice { display: none; } .stage-top { top: 12px; left: 12px; right: 12px; } .status-pill { font-size: 8px; padding: 4px 7px; } .resolution { font-size: 8px; } .toolbar-note { font-size: 9px; } .snapshot { font-size: 11px; padding: 8px 11px; } aside { grid-template-columns: 1fr; } .guide { grid-column: 1; grid-row: auto; padding: 22px 0 4px; } .up-next { margin: 15px 0; } footer { font-size: 8px; } footer .footer-signoff { font-size: 12px; } }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
     .toolbar-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
     .ghost-button { display: flex; align-items: center; gap: 7px; border: 1px solid #f6f0df30; border-radius: 6px; background: transparent; color: var(--cream); padding: 9px 13px; min-height: 40px; font-size: 12px; font-weight: 600; }
@@ -158,13 +153,13 @@
       <section class="intro" aria-labelledby="page-title">
         <div class="eyebrow">The holiday camera · Vol. 02</div>
         <h1>Your holiday <em>alter ego.</em></h1>
-        <p>A classic red hat, a little hand magic, and a photo booth for the merry moments.</p>
+        <p>Six festive looks, a little hand magic, and a photo booth for the merry moments.</p>
         <svg class="intro-sparkle" aria-hidden="true"><use href="#icon-sparkle"/></svg>
       </section>
       <div class="workspace">
-        <section class="camera-column" aria-label="Santa hat camera">
+        <section class="camera-column" aria-label="Festive camera">
           <div class="stage" id="stage" data-live="false">
-            <canvas id="canvas" width="640" height="480" aria-label="Mirrored webcam preview with a Santa hat on each face and festive effects"></canvas>
+            <canvas id="canvas" width="640" height="480" aria-label="Mirrored webcam preview with a festive look on each face and festive effects"></canvas>
             <div class="stage-top">
               <span class="status-pill"><span class="status-dot"></span><span id="camera-status">Camera off</span></span>
               <span class="resolution" id="resolution">640 × 480</span>
@@ -175,7 +170,7 @@
             <div class="stage-center" id="start-panel">
               <div class="camera-art" aria-hidden="true"><svg><use href="#icon-camera"/></svg><svg class="little-star"><use href="#icon-sparkle"/></svg></div>
               <h2 id="panel-title">Let’s make you merry.</h2>
-              <p id="panel-description">Turn on your camera and we’ll take care of the hat. Then try making a heart with your hands.</p>
+              <p id="panel-description">Choose a festive look and turn on your camera. Then try making a heart with your hands.</p>
               <button class="primary" id="start-button" type="button"><svg aria-hidden="true"><use href="#icon-camera"/></svg><span>Turn on camera</span></button>
               <span class="camera-notice">Just you, your browser, and a little magic.</span>
             </div>
@@ -201,7 +196,8 @@
         <aside aria-label="Filter and gestures">
           <section class="filter-section">
             <h2 class="section-label">Your festive look</h2>
-            <div class="filter-card"><svg class="hat-icon" aria-hidden="true"><use href="#icon-hat"/></svg><div><p class="filter-name">The Santa hat</p><span class="active-label">Selected filter</span></div><svg class="filter-check" aria-hidden="true"><use href="#icon-check"/></svg></div>
+            <div id="accessory-picker"></div>
+            <p class="accessory-help">Pick a look for your next photo. Mix it up between booth poses.</p>
           </section>
           <section class="gestures" aria-labelledby="gestures-title">
             <h2 id="gestures-title">A little hand magic</h2>
@@ -227,6 +223,7 @@
   </dialog>
   <script type="module">
     import { HatCamera } from '/js/hat-camera.js';
+    import { createAccessoryPicker } from '/js/camera-panel.js';
     import { BOOTH_THEMES, composeStrip } from '/js/fx/booth.js';
     import { sfx, sound } from '/js/fx/sounds.js';
 
@@ -292,6 +289,9 @@
       },
     });
 
+    const accessoryPicker = createAccessoryPicker(camera);
+    $('#accessory-picker').append(accessoryPicker.element);
+
     function setMode(next) {
       mode = next;
       const live = mode === 'live';
@@ -348,16 +348,21 @@
 
     async function countdown(from = 3, stepMs = 800) {
       const element = $('#countdown');
+      accessoryPicker.setDisabled(true);
       element.hidden = false;
-      for (let n = from; n > 0; n--) {
-        element.textContent = n;
-        element.classList.remove('pop');
-        void element.offsetWidth;
-        element.classList.add('pop');
-        sfx.tick();
-        await sleep(stepMs);
+      try {
+        for (let n = from; n > 0; n--) {
+          element.textContent = n;
+          element.classList.remove('pop');
+          void element.offsetWidth;
+          element.classList.add('pop');
+          sfx.tick();
+          await sleep(stepMs);
+        }
+      } finally {
+        element.hidden = true;
+        accessoryPicker.setDisabled(false);
       }
-      element.hidden = true;
     }
 
     async function takePhoto() {

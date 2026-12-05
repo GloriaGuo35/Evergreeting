@@ -228,9 +228,9 @@ function renderSelfie() {
   if (!thumb) return;
   const photo = tree.ownerPhoto?.photo;
   thumb.outerHTML = photo
-    ? `<img class="selfie-thumb" id="selfie-thumb" src="${escapeHtml(photo)}" alt="Your photo in a Santa hat">`
+    ? `<img class="selfie-thumb" id="selfie-thumb" src="${escapeHtml(photo)}" alt="Your photo with a festive look">`
     : `<div class="selfie-thumb" id="selfie-thumb">${icon('camera')}</div>`;
-  $('#selfie-heading').textContent = photo ? 'Looking festive!' : 'Take your photo in a Santa hat';
+  $('#selfie-heading').textContent = photo ? 'Looking festive!' : 'Take a photo with a festive look';
   $('#selfie-button span').textContent = photo ? 'Retake photo' : 'Take my photo';
 }
 
@@ -278,7 +278,7 @@ function renderFriendAside() {
     <section class="panel">
       <p class="section-label">For ${name}</p>
       <h2>Leave ${name} a <em>Christmas card</em></h2>
-      <p class="hint">Write a message, snap a photo in a Santa hat, then hang your decoration on the tree. Only ${name} can open it.</p>
+      <p class="hint">Write a message, snap a photo with a festive look, then hang your decoration on the tree. Only ${name} can open it.</p>
       <button class="btn btn-primary" type="button" id="start-card" style="width:100%">${icon('card')} <span>Write a card</span></button>
     </section>
     <section class="panel" id="my-cards-panel" hidden>
@@ -624,7 +624,7 @@ function showCard(card, { opened = false, tab = 'theirs' } = {}) {
 
   const showTheirPhoto = () => {
     photoArea.querySelector('.photo-view')?.remove();
-    photoArea.insertAdjacentHTML('beforeend', `<figure class="polaroid photo-view"><img src="${escapeHtml(card.photo.photo)}" alt="${from} in a Santa hat"><figcaption class="hand">${from}</figcaption></figure>`);
+    photoArea.insertAdjacentHTML('beforeend', `<figure class="polaroid photo-view"><img src="${escapeHtml(card.photo.photo)}" alt="${from} with a festive look"><figcaption class="hand">${from}</figcaption></figure>`);
     left.innerHTML = '';
   };
 
@@ -633,7 +633,7 @@ function showCard(card, { opened = false, tab = 'theirs' } = {}) {
     photoArea.querySelector('.photo-view')?.remove();
     left.innerHTML = '';
     if (!tree.ownerPhoto) {
-      photoArea.insertAdjacentHTML('beforeend', `<div class="together-cta photo-view"><p>Take a photo of yourself in a Santa hat and we’ll put you two in one picture.</p><button class="btn btn-primary btn-small" type="button" id="together-selfie">${icon('camera')} Take my photo</button></div>`);
+      photoArea.insertAdjacentHTML('beforeend', `<div class="together-cta photo-view"><p>Take a photo of yourself with a festive look and we’ll put you two in one picture.</p><button class="btn btn-primary btn-small" type="button" id="together-selfie">${icon('camera')} Take my photo</button></div>`);
       $('#together-selfie').addEventListener('click', async () => {
         dialog.close();
         await openSelfieDialog();
