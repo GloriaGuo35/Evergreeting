@@ -281,6 +281,66 @@
           "createdAt": "2026-12-05T03:10:57.473Z"
         }
       ]
+    },
+    "gloria-xitz": {
+      "id": "gloria-xitz",
+      "ownerName": "Gloria",
+      "ownerKey": "tYyqtTP-N7xxft9t9Z6wiuPh",
+      "createdAt": "2026-12-05T03:34:54.955Z",
+      "ownerPhoto": {
+        "photo": "/uploads/gloria-xitz/owner-0g1jVpnyfWeHi2Qw.jpg",
+        "cutout": "/uploads/gloria-xitz/owner-cutout-cwAuB-XPYAKCc4dR.png",
+        "face": {
+          "x": 0.3148750066757202,
+          "y": 0.3064036965370178,
+          "w": 0.2362270951271057,
+          "h": 0.35664796829223633
+        }
+      },
+      "ornaments": [
+        {
+          "id": "MoaCgJO0JMo",
+          "type": "candycane",
+          "x": 0.5952,
+          "y": 0.4164,
+          "from": "Gloria",
+          "message": "Gloria",
+          "cardStyle": "evergreen",
+          "photo": {
+            "photo": "/uploads/gloria-xitz/card-oku3sefV--MO4Hwx.jpg",
+            "cutout": "/uploads/gloria-xitz/card-cutout-BBm7rC8cXog0eCfa.png",
+            "face": {
+              "x": 0.33896660804748535,
+              "y": 0.2915954291820526,
+              "w": 0.20444953441619873,
+              "h": 0.30169370770454407
+            }
+          },
+          "authorKey": "-vz_BUVhFggfdSqocME8QQnW",
+          "createdAt": "2026-12-05T03:35:34.556Z"
+        },
+        {
+          "id": "4v1l4KiCSUI",
+          "type": "bell",
+          "x": 0.3652,
+          "y": 0.6551,
+          "from": "Gloria",
+          "message": "merry xmas",
+          "cardStyle": "classic",
+          "photo": {
+            "photo": "/uploads/gloria-xitz/card-rFk2_WrWQoB8CEww.jpg",
+            "cutout": "/uploads/gloria-xitz/card-cutout-O6qdZokTdeVqVRJd.png",
+            "face": {
+              "x": 0.35368525981903076,
+              "y": 0.21519966423511505,
+              "w": 0.22500675916671753,
+              "h": 0.3513537496328354
+            }
+          },
+          "authorKey": "DGPJ5yEXM3dB7uO15QevfY0P",
+          "createdAt": "2026-12-05T03:38:11.794Z"
+        }
+      ]
     }
   }
 }
