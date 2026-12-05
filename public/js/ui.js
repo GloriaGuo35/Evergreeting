@@ -3,6 +3,7 @@
 const ICONS = `
 <symbol id="i-hat" viewBox="0 0 48 48"><path fill="#ed7963" stroke="none" d="M7 34C7 19 15 5 29 9c9 3 11 12 13 17-5-4-9-7-14-7l5 15Z"/><path fill="#c04e40" stroke="none" d="M24 14c-2 7-1 13 3 20h6l-5-15c5 0 9 3 14 7-5-7-10-12-18-12Z"/><rect fill="#f6f0df" stroke="none" x="4" y="31" width="32" height="11" rx="5"/><circle fill="#f6f0df" stroke="none" cx="41" cy="28" r="6"/></symbol>
 <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5Z"/></symbol>
+<symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-3v13M9 9l12-3"/><ellipse cx="5.5" cy="18" rx="3.5" ry="3"/><ellipse cx="17.5" cy="15" rx="3.5" ry="3"/></symbol>
 <symbol id="i-camera" viewBox="0 0 24 24"><path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v13H2V7a1 1 0 0 1 1-1Z"/><circle cx="12" cy="12.5" r="4"/></symbol>
 <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></symbol>
 <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
@@ -68,5 +69,6 @@ export const headerHtml = current => `
     <nav class="site-nav" aria-label="Main">
       <a href="/" ${current === 'home' ? 'aria-current="page"' : ''}>Trees</a>
       <a href="/studio" ${current === 'studio' ? 'aria-current="page"' : ''}>Hat camera</a>
+      <button class="btn btn-ghost btn-small" id="music-button" type="button" aria-pressed="false">${icon('music')}<span>Play music</span></button>
     </nav>
   </header>`;

@@ -20,11 +20,11 @@ svg.icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-w
 .visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .shell { max-width: 1120px; margin: auto; padding: 0 32px; }
-.site-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 80px; border-bottom: 1px solid var(--line); }
+.site-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 16px; min-height: 80px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .wordmark { display: flex; align-items: center; gap: 10px; font: 24px var(--serif); letter-spacing: -.8px; color: var(--cream); text-decoration: none; }
 .wordmark svg { width: 28px; height: 28px; }
 .wordmark span { color: var(--red); }
-.site-nav { display: flex; gap: 4px; }
+.site-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
 .site-nav a { color: var(--muted); text-decoration: none; font-size: 13px; padding: 7px 12px; border-radius: 7px; }
 .site-nav a:hover, .site-nav a[aria-current="page"] { color: var(--cream); background: #ffffff0d; }
 main { padding: 36px 0 40px; }

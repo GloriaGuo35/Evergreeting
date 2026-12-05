@@ -138,6 +138,27 @@
           },
           "authorKey": "c5d1O1oPRgSqwP6DCCs8P0UG",
           "createdAt": "2026-12-04T19:08:11.212Z"
+        },
+        {
+          "id": "D9vCUNxijWw",
+          "type": "bell",
+          "x": 0.6079,
+          "y": 0.5202,
+          "from": "Gloria",
+          "message": "hhh",
+          "cardStyle": "classic",
+          "photo": {
+            "photo": "/uploads/gloria-s6az/card-66BV8oCZLo_UtK3q.jpg",
+            "cutout": "/uploads/gloria-s6az/card-cutout-f_AaCO6_Ru0PsNWo.png",
+            "face": {
+              "x": 0.5859354138374329,
+              "y": 0.41658443212509155,
+              "w": 0.28549329936504364,
+              "h": 0.44374018907546997
+            }
+          },
+          "authorKey": "8ZjW8WNbrMwhD_Ls0J2O1ME4",
+          "createdAt": "2026-12-05T03:30:25.162Z"
         }
       ]
     },
@@ -198,6 +219,66 @@
           },
           "authorKey": "CsB-eJ4PzzMnTi1PMhZsWvjb",
           "createdAt": "2026-12-05T01:26:01.329Z"
+        }
+      ]
+    },
+    "gloria-wq4e": {
+      "id": "gloria-wq4e",
+      "ownerName": "Gloria",
+      "ownerKey": "v2nxNsnFbMiMdoC_2e9Oswfr",
+      "createdAt": "2026-12-05T03:06:09.545Z",
+      "ownerPhoto": {
+        "photo": "/uploads/gloria-wq4e/owner-ceFWnbrGH9WNkWhI.jpg",
+        "cutout": "/uploads/gloria-wq4e/owner-cutout-ZuLS4FSDgULECyub.png",
+        "face": {
+          "x": 0.3657968044281006,
+          "y": 0.3623059391975403,
+          "w": 0.24065664410591125,
+          "h": 0.36138850450515747
+        }
+      },
+      "ornaments": [
+        {
+          "id": "_scUq4l3cBA",
+          "type": "stocking",
+          "x": 0.6477,
+          "y": 0.6108,
+          "from": "Gloria",
+          "message": "Merry Christmas",
+          "cardStyle": "snow",
+          "photo": {
+            "photo": "/uploads/gloria-wq4e/card-EkfoqHMOU-TkZVC4.jpg",
+            "cutout": "/uploads/gloria-wq4e/card-cutout-NNoWb7lUhX5mgw7l.png",
+            "face": {
+              "x": 0.3357757329940796,
+              "y": 0.3548680245876312,
+              "w": 0.23436826467514038,
+              "h": 0.36987045407295227
+            }
+          },
+          "authorKey": "h36J7-LWwwb-Ah6TKHUGFyMf",
+          "createdAt": "2026-12-05T03:08:57.318Z"
+        },
+        {
+          "id": "PUIXnW2N7A0",
+          "type": "bauble",
+          "x": 0.4263,
+          "y": 0.4073,
+          "from": "Jc",
+          "message": "Love",
+          "cardStyle": "evergreen",
+          "photo": {
+            "photo": "/uploads/gloria-wq4e/card-kAK9hwzPHosdXUQP.jpg",
+            "cutout": "/uploads/gloria-wq4e/card-cutout-gRCwicU4ZI3U_Gz6.png",
+            "face": {
+              "x": 0.3050527572631836,
+              "y": 0.3717295229434967,
+              "w": 0.29884177446365356,
+              "h": 0.2729158103466034
+            }
+          },
+          "authorKey": "NPx70rB5_rdKbGfe_0dTIWAM",
+          "createdAt": "2026-12-05T03:10:57.473Z"
         }
       ]
     }

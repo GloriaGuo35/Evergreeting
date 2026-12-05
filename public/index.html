@@ -68,9 +68,11 @@
     import { installIcons, headerHtml, letItSnow, icon } from '/js/ui.js';
     import { treeSvg, decorationSvg } from '/js/decorations.js';
     import { api, local, escapeHtml, possessive } from '/js/api.js';
+    import { installMusic } from '/js/fx/sounds.js';
 
     installIcons();
     document.querySelector('#header').outerHTML = headerHtml('home');
+    installMusic(document.querySelector('#music-button'));
     document.querySelector('#preview-tree').outerHTML = treeSvg();
     letItSnow(document.querySelector('#preview-stage'), 30);
     const sample = [['bauble', .42, .46], ['gingerbread', .6, .55], ['candycane', .33, .7], ['star', .52, .26], ['bell', .7, .73], ['holly', .47, .62]];

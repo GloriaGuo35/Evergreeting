@@ -20,7 +20,8 @@
     svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
     .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
     .shell { max-width: 1088px; margin: auto; padding: 0 40px; }
-    header { display: flex; align-items: center; justify-content: space-between; min-height: 92px; border-bottom: 1px solid var(--line); }
+    header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 16px 0; min-height: 92px; border-bottom: 1px solid var(--line); }
+    .header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 20px; }
     .wordmark { display: flex; align-items: center; gap: 10px; font: 25px Georgia, serif; letter-spacing: -.8px; }
     .wordmark svg { color: var(--red); width: 29px; height: 29px; }
     .wordmark span { color: var(--red); }
@@ -141,13 +142,17 @@
     <symbol id="icon-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></symbol>
     <symbol id="icon-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
     <symbol id="icon-film" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8v5H8zM8 13h8v5H8z"/></symbol>
+    <symbol id="icon-music" viewBox="0 0 24 24"><path d="M9 18V5l12-3v13M9 9l12-3"/><ellipse cx="5.5" cy="18" rx="3.5" ry="3"/><ellipse cx="17.5" cy="15" rx="3.5" ry="3"/></symbol>
     <symbol id="icon-sound" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4Z"/><path d="M16 9a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12"/></symbol>
     <symbol id="icon-mirror" viewBox="0 0 24 24"><path d="M12 3v18M8 6 3 12l5 6Zm8 0 5 6-5 6Z"/></symbol>
   </svg>
   <div class="shell">
     <header>
       <div class="wordmark"><svg aria-hidden="true" style="stroke:none"><use href="#icon-hat"/></svg> Evergreeting</div>
-      <a class="header-note" href="/" style="text-decoration:none"><svg aria-hidden="true"><use href="#icon-sparkle"/></svg> Grow a Christmas tree →</a>
+      <div class="header-actions">
+        <a class="header-note" href="/" style="text-decoration:none"><svg aria-hidden="true"><use href="#icon-sparkle"/></svg> Grow a Christmas tree →</a>
+        <button class="ghost-button" id="music-button" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#icon-music"/></svg><span>Play music</span></button>
+      </div>
     </header>
     <main>
       <section class="intro" aria-labelledby="page-title">
@@ -181,7 +186,7 @@
           <div class="toolbar">
             <span class="toolbar-note"><svg aria-hidden="true"><use href="#icon-mirror"/></svg> Mirrored, just like your selfie camera</span>
             <div class="toolbar-actions">
-              <button class="ghost-button" id="sound-button" type="button" aria-pressed="true"><svg aria-hidden="true"><use href="#icon-sound"/></svg> <span>Sound on</span></button>
+              <button class="ghost-button" id="sound-button" type="button" aria-pressed="true"><svg aria-hidden="true"><use href="#icon-sound"/></svg> <span>Effects on</span></button>
               <button class="ghost-button" id="booth-button" type="button" disabled><svg aria-hidden="true"><use href="#icon-film"/></svg> Photo booth</button>
               <button class="snapshot" id="snapshot-button" type="button" disabled><svg aria-hidden="true"><use href="#icon-camera"/></svg> Snapshot</button>
             </div>
@@ -225,9 +230,10 @@
     import { HatCamera } from '/js/hat-camera.js';
     import { createAccessoryPicker } from '/js/camera-panel.js';
     import { BOOTH_THEMES, composeStrip } from '/js/fx/booth.js';
-    import { sfx, sound } from '/js/fx/sounds.js';
+    import { sfx, sound, installMusic } from '/js/fx/sounds.js';
 
     const $ = selector => document.querySelector(selector);
+    installMusic($('#music-button'));
     const canvas = $('#canvas');
     const stage = $('#stage');
     const startPanel = $('#start-panel');
@@ -469,7 +475,7 @@
     const soundButton = $('#sound-button');
     const showSound = () => {
       soundButton.setAttribute('aria-pressed', String(!sound.muted));
-      soundButton.querySelector('span').textContent = sound.muted ? 'Sound off' : 'Sound on';
+      soundButton.querySelector('span').textContent = sound.muted ? 'Effects off' : 'Effects on';
     };
     soundButton.addEventListener('click', () => { sound.muted = !sound.muted; sound.unlock(); showSound(); });
     showSound();

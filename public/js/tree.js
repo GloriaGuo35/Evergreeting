@@ -3,9 +3,11 @@ import { installIcons, headerHtml, icon, toast, letItSnow } from '/js/ui.js';
 import { treeSvg, decorationSvg, decorationName, DECORATIONS, onBranches, nearestOnBranches } from '/js/decorations.js';
 import { createCameraPanel } from '/js/camera-panel.js';
 import { makeTogetherPicture } from '/js/together.js';
+import { installMusic } from '/js/fx/sounds.js';
 
 installIcons();
 document.querySelector('#header').outerHTML = headerHtml('tree');
+installMusic(document.querySelector('#music-button'));
 document.querySelectorAll('[data-close]').forEach(button => {
   button.innerHTML = icon('x');
   button.addEventListener('click', () => button.closest('dialog').close());
@@ -121,6 +123,7 @@ function addOrnament(o, { announce = false } = {}) {
   tree.ornaments.push(o);
   ornamentsEl.append(ornamentElement(o, { isNew: true }));
   updateCount();
+  if (o.hasPhoto && $('#gallery-dialog').open) loadGallery();
   if (announce && tree.isOwner) {
     toast(`${o.from} just hung a ${decorationName(o.type).toLowerCase()} on your tree!`, { art: decorationSvg(o.type) });
   }
@@ -138,6 +141,7 @@ function connectLive() {
     tree.ornaments = tree.ornaments.filter(o => o.id !== id);
     ornamentsEl.querySelector(`[data-id="${CSS.escape(id)}"]`)?.remove();
     updateCount();
+    if ($('#gallery-dialog').open) loadGallery();
   });
 }
 
@@ -176,10 +180,20 @@ async function renderOwnerAside() {
       <p class="section-label">Your cards</p>
       <div class="stat-row"><div class="stat"><b id="stat-total">0</b><span>Decorations</span></div><div class="stat"><b id="stat-unread">0</b><span>Unopened</span></div></div>
       <p class="hint" style="margin:12px 0 0">Tap any decoration on your tree to open its card.</p>
+    </section>
+    <section class="panel">
+      <p class="section-label">Gallery</p>
+      <h2>Your festive <em>faces</em></h2>
+      <p class="hint">All the photos your friends tucked into their cards, together in one place.</p>
+      <button class="btn btn-cream" type="button" id="view-gallery" aria-haspopup="dialog" aria-controls="gallery-dialog">${icon('camera')} View gallery</button>
     </section>`;
   updateCount();
   renderSelfie();
   $('#selfie-button').addEventListener('click', openSelfieDialog);
+  $('#view-gallery').addEventListener('click', () => {
+    $('#gallery-dialog').showModal();
+    loadGallery();
+  });
 
   const info = await api('/info').catch(() => ({ lanUrls: [] }));
   const isLanPage = location.protocol === 'https:' && !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
@@ -222,6 +236,70 @@ async function renderOwnerAside() {
     share.addEventListener('click', () => navigator.share({ title: `${possessive(tree.ownerName)} Christmas tree`, text: `Come decorate my Christmas tree!`, url: $('#share-link').value }).catch(() => {}));
   }
 }
+
+let galleryRequest = 0;
+
+async function loadGallery() {
+  if (!tree.isOwner) return;
+  const request = ++galleryRequest;
+  const grid = $('#gallery-grid');
+  const status = $('#gallery-status');
+  const error = $('#gallery-error');
+  const retry = $('#gallery-retry');
+  const photos = tree.ornaments.filter(o => o.hasPhoto);
+  grid.replaceChildren();
+  grid.setAttribute('aria-busy', 'true');
+  status.textContent = 'Gathering your friends’ photos…';
+  error.textContent = '';
+  retry.hidden = true;
+  $('#gallery-empty').hidden = true;
+
+  const results = await Promise.allSettled(photos.map(o =>
+    api(`/trees/${encodeURIComponent(tree.id)}/ornaments/${encodeURIComponent(o.id)}`, { ownerKey })
+  ));
+  if (request !== galleryRequest || !$('#gallery-dialog').open) return;
+
+  const cards = results.filter(result => result.status === 'fulfilled')
+    .map(result => result.value)
+    .filter(card => card.photo && tree.ornaments.some(o => o.id === card.id));
+  const failed = results.some(result => result.status === 'rejected' && result.reason.status !== 404);
+  grid.innerHTML = cards.map(card => `
+    <li>
+      <button class="gallery-card" type="button" data-card-id="${escapeHtml(card.id)}" aria-label="Open card from ${escapeHtml(card.from)}">
+        <span class="gallery-photo">
+          <img src="${escapeHtml(card.photo.photo)}" alt="${escapeHtml(card.from)} with a festive look" loading="lazy" width="400" height="300">
+          <span class="gallery-photo-missing" hidden>Photo unavailable</span>
+        </span>
+        <span class="gallery-name">${escapeHtml(card.from)}</span>
+        <span class="gallery-card-link">Open card ${icon('arrow')}</span>
+      </button>
+    </li>`).join('');
+  grid.querySelectorAll('img').forEach(img => img.addEventListener('error', () => {
+    img.hidden = true;
+    img.nextElementSibling.hidden = false;
+  }));
+  grid.querySelectorAll('[data-card-id]').forEach(button => button.addEventListener('click', () => {
+    const ornament = tree.ornaments.find(o => o.id === button.dataset.cardId);
+    if (!ornament) return;
+    $('#gallery-dialog').close();
+    openOrnament(ornament);
+  }));
+  grid.setAttribute('aria-busy', 'false');
+  status.textContent = cards.length
+    ? `${cards.length} ${cards.length === 1 ? 'photo' : 'photos'} from your friends${failed ? ' · some photos couldn’t load' : ''}`
+    : failed ? 'Your gallery couldn’t load.' : 'No photos yet';
+  $('#gallery-empty').hidden = cards.length > 0 || failed;
+  if (failed) {
+    error.textContent = 'Some photos couldn’t be loaded. Check your connection and try again.';
+    retry.hidden = false;
+  }
+}
+
+$('#gallery-retry').addEventListener('click', loadGallery);
+$('#gallery-dialog').addEventListener('close', () => { galleryRequest++; });
+$('#gallery-dialog').addEventListener('click', event => {
+  if (event.target === event.currentTarget) event.currentTarget.close();
+});
 
 function renderSelfie() {
   const thumb = $('#selfie-thumb');
@@ -594,28 +672,52 @@ function showCard(card, { opened = false, tab = 'theirs' } = {}) {
   holder.className = 'open-card';
   holder.innerHTML = `
     <button class="close-btn card-close" type="button" aria-label="Close card">${icon('x')}</button>
-    <div class="paper style-${escapeHtml(card.cardStyle)}">
-      <button class="card-cover" type="button" id="card-cover">
-        ${decorationSvg(card.type)}
-        <p class="to">To ${owner}</p>
-        <p class="from">with love from ${from}</p>
-        <span class="tap">${viewerIsOwner ? 'Tap to open' : 'Your card · tap to open'}</span>
-      </button>
-      <div class="card-photo" id="card-photo"></div>
-      <div class="card-text">
-        <p class="dear hand">Dear ${owner},</p>
-        <p class="msg hand">${escapeHtml(card.message)}</p>
-        <p class="sign hand">Love, ${from}</p>
+    <div class="card-reveal style-${escapeHtml(card.cardStyle)}">
+      <div class="envelope-shell">
+        <div class="envelope-flap" aria-hidden="true"></div>
+        <button class="card-cover" type="button" id="card-cover" aria-expanded="false" aria-controls="card-letter">
+          <span class="envelope-seal" aria-hidden="true">${decorationSvg(card.type)}</span>
+          <span class="to">To ${owner}</span>
+          <span class="from">with love from ${from}</span>
+          <span class="tap">${viewerIsOwner ? 'Tap to open' : 'Your card · tap to open'}</span>
+        </button>
+      </div>
+      <div class="paper card-letter style-${escapeHtml(card.cardStyle)}" id="card-letter" role="region" aria-label="Christmas card from ${from}" tabindex="-1" aria-hidden="true" inert>
+        <div class="card-photo" id="card-photo"></div>
+        <div class="card-text">
+          <p class="dear hand">Dear ${owner},</p>
+          <p class="msg hand">${escapeHtml(card.message)}</p>
+          <p class="sign hand">Love, ${from}</p>
+        </div>
       </div>
     </div>
-    <div class="card-toolbar">
+    <div class="card-toolbar" inert>
       <div class="group" id="card-actions-left"></div>
       <div class="group" id="card-actions-right"></div>
     </div>`;
 
   holder.querySelector('.card-close').addEventListener('click', () => dialog.close());
   const cover = $('#card-cover');
-  cover.addEventListener('click', () => holder.classList.add('opened'));
+  const letter = $('#card-letter');
+  const toolbar = holder.querySelector('.card-toolbar');
+  function finishReveal() {
+    holder.classList.remove('opening');
+    holder.classList.add('opened');
+    cover.hidden = true;
+    letter.inert = false;
+    letter.removeAttribute('aria-hidden');
+    toolbar.inert = false;
+  }
+  cover.addEventListener('click', async () => {
+    if (cover.disabled) return;
+    cover.disabled = true;
+    cover.setAttribute('aria-expanded', 'true');
+    holder.classList.add('opening');
+    await Promise.all(letter.getAnimations().map(animation => animation.finished.catch(() => {})));
+    if (!dialog.open || !holder.contains(letter)) return;
+    finishReveal();
+    letter.focus({ preventScroll: true });
+  });
 
   const photoArea = $('#card-photo');
   const right = $('#card-actions-right');
@@ -690,9 +792,9 @@ function showCard(card, { opened = false, tab = 'theirs' } = {}) {
     });
   }
 
-  if (opened) holder.classList.add('opened');
+  if (opened) finishReveal();
   if (!dialog.open) dialog.showModal();
-  (opened ? holder.querySelector('.card-close') : cover).focus();
+  (opened ? letter : cover).focus({ preventScroll: true });
 }
 
 $('#card-dialog').addEventListener('click', event => {
