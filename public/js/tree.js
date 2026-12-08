@@ -1,4 +1,4 @@
-import { api, local, escapeHtml, possessive } from '/js/api.js';
+import { api, local, pendingStrip, escapeHtml, possessive } from '/js/api.js';
 import { installIcons, headerHtml, icon, toast, letItSnow } from '/js/ui.js';
 import { treeSvg, decorationSvg, decorationName, DECORATIONS, onBranches, nearestOnBranches } from '/js/decorations.js';
 import { createCameraPanel } from '/js/camera-panel.js';
@@ -57,6 +57,7 @@ async function init() {
   }
   if (tree.isOwner) local.rememberTree(tree.id, ownerKey, tree.ownerName);
   else ownerKey = undefined;
+  local.rememberVisit(tree.id, tree.ownerName);
 
   document.title = `${possessive(tree.ownerName)} tree — Evergreetings`;
   $('#title').innerHTML = `${escapeHtml(possessive(tree.ownerName))} <em>tree</em>`;
@@ -75,6 +76,12 @@ async function init() {
   if (search.has('new')) {
     history.replaceState(null, '', location.pathname);
     toast('Your tree is planted! Share the link so friends can decorate it.');
+  }
+  if (search.get('hang') === 'booth') {
+    history.replaceState(null, '', location.pathname);
+    const strip = pendingStrip.load();
+    if (strip) openStripDialog(strip);
+    else toast('Your photo booth strip didn’t come along. Take it again on the Hat camera.', { error: true });
   }
 }
 
@@ -95,15 +102,21 @@ function updateCount() {
   }
 }
 
+// How a decoration looks on the tree. A photo booth strip shows its photos.
+function ornamentArt(o) {
+  if (o.type !== 'photostrip' || !o.strip) return decorationSvg(o.type);
+  return `<span class="strip-art"><svg viewBox="0 0 64 14" aria-hidden="true" focusable="false"><path d="M32 1V14" stroke="#d9bf87" stroke-width="1.6" fill="none"/><circle cx="32" cy="3" r="2.6" fill="none" stroke="#d9bf87" stroke-width="1.4"/></svg><img src="${escapeHtml(o.strip)}" alt="" draggable="false"></span>`;
+}
+
 function ornamentElement(o, { isNew = false } = {}) {
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = 'ornament';
+  button.className = o.strip ? 'ornament is-strip' : 'ornament';
   button.dataset.id = o.id;
   button.style.left = `${o.x * 100}%`;
   button.style.top = `${o.y * 100}%`;
   button.style.setProperty('--sway-delay', `${-(o.x * 7 + o.y * 3) % 4}s`);
-  button.innerHTML = `${decorationSvg(o.type)}<span class="tag">From ${escapeHtml(o.from)}</span>`;
+  button.innerHTML = `${ornamentArt(o)}<span class="tag">From ${escapeHtml(o.from)}</span>`;
   button.setAttribute('aria-label', `${decorationName(o.type)} from ${o.from}`);
   if (tree.isOwner && !openedSet().has(o.id)) button.classList.add('is-unread');
   if (isNew) button.classList.add('is-new');
@@ -123,7 +136,7 @@ function addOrnament(o, { announce = false } = {}) {
   tree.ornaments.push(o);
   ornamentsEl.append(ornamentElement(o, { isNew: true }));
   updateCount();
-  if (o.hasPhoto && $('#gallery-dialog').open) loadGallery();
+  if ((o.hasPhoto || o.strip) && $('#gallery-dialog').open) loadGallery();
   if (announce && tree.isOwner) {
     toast(`${o.from} just hung a ${decorationName(o.type).toLowerCase()} on your tree!`, { art: decorationSvg(o.type) });
   }
@@ -135,7 +148,8 @@ function connectLive() {
   const dot = $('#live-dot');
   source.onopen = () => dot.classList.add('on');
   source.onerror = () => dot.classList.remove('on');
-  source.addEventListener('ornament', event => addOrnament(JSON.parse(event.data), { announce: true }));
+  // While this device is hanging something, the live copy of it is our own: don't announce it.
+  source.addEventListener('ornament', event => addOrnament(JSON.parse(event.data), { announce: !hangingNow }));
   source.addEventListener('removed', event => {
     const { id } = JSON.parse(event.data);
     tree.ornaments = tree.ornaments.filter(o => o.id !== id);
@@ -186,7 +200,8 @@ async function renderOwnerAside() {
       <h2>Your festive <em>faces</em></h2>
       <p class="hint">All the photos your friends tucked into their cards, together in one place.</p>
       <button class="btn btn-cream" type="button" id="view-gallery" aria-haspopup="dialog" aria-controls="gallery-dialog">${icon('camera')} View gallery</button>
-    </section>`;
+    </section>
+    <p class="plant-own"><a href="/studio?tree=${encodeURIComponent(tree.id)}">Take a photo booth strip and hang it here →</a></p>`;
   updateCount();
   renderSelfie();
   $('#selfie-button').addEventListener('click', openSelfieDialog);
@@ -249,7 +264,7 @@ async function loadGallery() {
   const status = $('#gallery-status');
   const error = $('#gallery-error');
   const retry = $('#gallery-retry');
-  const photos = tree.ornaments.filter(o => o.hasPhoto);
+  const photos = tree.ornaments.filter(o => o.hasPhoto || o.strip);
   grid.replaceChildren();
   grid.setAttribute('aria-busy', 'true');
   status.textContent = 'Gathering your friends’ photos…';
@@ -264,13 +279,13 @@ async function loadGallery() {
 
   const cards = results.filter(result => result.status === 'fulfilled')
     .map(result => result.value)
-    .filter(card => card.photo && tree.ornaments.some(o => o.id === card.id));
+    .filter(card => (card.photo || card.strip) && tree.ornaments.some(o => o.id === card.id));
   const failed = results.some(result => result.status === 'rejected' && result.reason.status !== 404);
   grid.innerHTML = cards.map(card => `
     <li>
       <button class="gallery-card" type="button" data-card-id="${escapeHtml(card.id)}" aria-label="Open card from ${escapeHtml(card.from)}">
         <span class="gallery-photo">
-          <img src="${escapeHtml(card.photo.photo)}" alt="${escapeHtml(card.from)} with a festive look" loading="lazy" width="400" height="300">
+          <img src="${escapeHtml(card.photo?.photo ?? card.strip)}" alt="${escapeHtml(card.from)}${card.strip ? '’s photo booth strip' : ' with a festive look'}" loading="lazy" width="400" height="300">
           <span class="gallery-photo-missing" hidden>Photo unavailable</span>
         </span>
         <span class="gallery-name">${escapeHtml(card.from)}</span>
@@ -361,6 +376,7 @@ function renderFriendAside() {
       <h2>Leave ${name} a <em>Christmas card</em></h2>
       <p class="hint">Write a message, snap a photo with a festive look, then hang your decoration on the tree. Only ${name} can open it.</p>
       <button class="btn btn-primary" type="button" id="start-card" style="width:100%">${icon('card')} <span>Write a card</span></button>
+      <p class="plant-own" style="margin:12px 0 0"><a href="/studio?tree=${encodeURIComponent(tree.id)}">Or take a photo booth strip and hang it here →</a></p>
     </section>
     <section class="panel" id="my-cards-panel" hidden>
       <p class="section-label">Your cards on this tree</p>
@@ -451,39 +467,97 @@ function finishWizard() {
   startPlacing();
 }
 
+// ---------- A photo booth strip from the Hat camera ----------
+
+let stripDraft = null; // { strip, from, message } while a strip is being hung
+
+function openStripDialog(strip) {
+  const dialog = $('#strip-dialog');
+  const owner = tree.ownerName;
+  $('#strip-preview').src = strip;
+  $('#strip-title').textContent = tree.isOwner ? 'Hang your strip on your tree' : `Hang your strip on ${possessive(owner)} tree`;
+  $('#strip-public').textContent = tree.isOwner
+    ? 'Everyone who visits your tree will see it.'
+    : `Everyone who visits ${possessive(owner)} tree will see it. Your note is just for ${owner}.`;
+  $('#strip-note-label').textContent = tree.isOwner ? 'A note to remember it by (optional)' : `A note for ${owner} (optional)`;
+  $('#strip-from').value = local.name || (tree.isOwner ? owner : '');
+  $('#strip-error').textContent = '';
+  dialog.dataset.strip = strip;
+  dialog.showModal();
+}
+
+$('#strip-next').addEventListener('click', () => {
+  const from = $('#strip-from').value.trim();
+  if (!from) { $('#strip-error').textContent = 'Add your name so they know who it’s from.'; $('#strip-from').focus(); return; }
+  local.name = from;
+  stripDraft = { strip: $('#strip-dialog').dataset.strip, from, message: $('#strip-note').value.trim() };
+  $('#strip-dialog').close();
+  startPlacing({ strip: stripDraft.strip });
+});
+$('#strip-discard').addEventListener('click', () => {
+  if (!confirm('Throw away this photo booth strip? You can still download it on the Hat camera before you leave.')) return;
+  pendingStrip.clear();
+  $('#strip-dialog').close();
+});
+
+function openStripView(o) {
+  $('#strip-view-title').textContent = `From ${o.from}`;
+  $('#strip-view-img').src = o.strip;
+  $('#strip-view-img').alt = `Photo booth strip from ${o.from}`;
+  $('#strip-view-save').href = o.strip;
+  $('#strip-view-save').download = `photo-booth-${o.from.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.jpg`;
+  $('#strip-view').showModal();
+}
+
 // ---------- Hanging a decoration (drag and drop) ----------
 
-let pending = null; // { type, x, y, element }
+let pending = null; // { type, x, y, strip?, element }
+let hangingNow = false;
 
-function startPlacing() {
+function startPlacing({ strip = null } = {}) {
   const placing = $('#placing');
   placing.hidden = false;
-  $('#placing-title').textContent = `Now hang it on ${possessive(tree.ownerName)} tree`;
+  placing.classList.toggle('is-strip', Boolean(strip));
   $('#confirm').hidden = true;
   const tray = $('#tray');
-  tray.innerHTML = DECORATIONS.map(d => `<button class="tray-item" type="button" role="listitem" data-type="${d.type}" aria-label="${d.name}">${decorationSvg(d.type)}<span>${d.name}</span></button>`).join('');
-  tray.querySelectorAll('.tray-item').forEach(item => makeDraggable(item, { fromTray: true }));
+  if (strip) {
+    // A strip is the decoration itself: drop it on a free branch, ready to drag.
+    $('#placing-title').textContent = tree.isOwner ? 'Now hang it on your tree' : `Now hang it on ${possessive(tree.ownerName)} tree`;
+    tray.innerHTML = '';
+    tray.hidden = true;
+    const spot = freeSpot();
+    setPending('photostrip', spot.x, spot.y, strip);
+  } else {
+    $('#placing-title').textContent = `Now hang it on ${possessive(tree.ownerName)} tree`;
+    $('#placing-help').textContent = 'Drag a decoration onto a branch — or tap one to drop it on.';
+    tray.hidden = false;
+    tray.innerHTML = DECORATIONS.map(d => `<button class="tray-item" type="button" role="listitem" data-type="${d.type}" aria-label="${d.name}">${decorationSvg(d.type)}<span>${d.name}</span></button>`).join('');
+    tray.querySelectorAll('.tray-item').forEach(item => makeDraggable(item, { fromTray: true }));
+  }
   stage.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function stopPlacing() {
   pending?.element.remove();
   pending = null;
+  stripDraft = null;
   $('#placing').hidden = true;
 }
 
 $('#placing-cancel').addEventListener('click', () => {
-  if (confirm('Throw away this card?')) stopPlacing();
+  if (!confirm(stripDraft ? 'Don’t hang your photo booth strip?' : 'Throw away this card?')) return;
+  if (stripDraft) pendingStrip.clear();
+  stopPlacing();
 });
 
-function ornamentWidthPx() { return treeBox.getBoundingClientRect().width * 0.13; }
+function ornamentWidthPx(type) { return treeBox.getBoundingClientRect().width * (type === 'photostrip' ? 0.15 : 0.13); }
 
 function toTree(clientX, clientY) {
   const rect = treeBox.getBoundingClientRect();
   return { x: (clientX - rect.left) / rect.width, y: (clientY - rect.top) / rect.height };
 }
 
-function setPending(type, x, y) {
+function setPending(type, x, y, strip = pending?.strip ?? null) {
   if (!pending) {
     const element = document.createElement('button');
     element.type = 'button';
@@ -493,13 +567,16 @@ function setPending(type, x, y) {
     makeDraggable(element, { fromTray: false });
     pending = { element };
   }
-  Object.assign(pending, { type, x, y });
-  pending.element.innerHTML = decorationSvg(type);
+  Object.assign(pending, { type, x, y, strip });
+  pending.element.classList.toggle('is-strip', Boolean(strip));
+  pending.element.innerHTML = ornamentArt({ type, strip });
   pending.element.style.left = `${x * 100}%`;
   pending.element.style.top = `${y * 100}%`;
   $('#tray').querySelectorAll('.tray-item').forEach(item => item.classList.toggle('chosen', item.dataset.type === type));
   $('#confirm').hidden = false;
-  $('#placing-help').textContent = `Your ${decorationName(type).toLowerCase()} is on the tree. Drag it to move it, or pick a different one.`;
+  $('#placing-help').textContent = strip
+    ? 'Your photo booth strip is on the tree. Drag it to the branch you like best.'
+    : `Your ${decorationName(type).toLowerCase()} is on the tree. Drag it to move it, or pick a different one.`;
 }
 
 function freeSpot() {
@@ -520,6 +597,7 @@ function makeDraggable(source, { fromTray }) {
     if (event.button !== 0) return;
     event.preventDefault();
     const type = fromTray ? source.dataset.type : pending.type;
+    const strip = fromTray ? null : pending.strip;
     const startX = event.clientX;
     const startY = event.clientY;
     const touch = event.pointerType !== 'mouse';
@@ -529,7 +607,7 @@ function makeDraggable(source, { fromTray }) {
 
     // On touch, lift the decoration above the finger so you can see where it goes.
     const hangPoint = e => {
-      const width = ornamentWidthPx();
+      const width = ornamentWidthPx(type);
       return { x: e.clientX, y: e.clientY - (touch ? width * 1.25 + 24 : width * 0.35) };
     };
 
@@ -537,12 +615,12 @@ function makeDraggable(source, { fromTray }) {
       if (!moved && Math.hypot(e.clientX - startX, e.clientY - startY) < 6) return;
       if (!moved) {
         moved = true;
-        const width = ornamentWidthPx();
+        const width = ornamentWidthPx(type);
         ghost = document.createElement('div');
         ghost.className = 'drag-ghost';
         ghost.style.width = `${width}px`;
-        ghost.style.height = `${width * 1.25}px`;
-        ghost.innerHTML = decorationSvg(type);
+        if (!strip) ghost.style.height = `${width * 1.25}px`;
+        ghost.innerHTML = ornamentArt({ type, strip });
         document.body.append(ghost);
         if (!fromTray) pending.element.style.visibility = 'hidden';
       }
@@ -615,28 +693,38 @@ $('#hang-button').addEventListener('click', async () => {
   const button = $('#hang-button');
   button.disabled = true;
   button.textContent = 'Hanging…';
+  hangingNow = true;
   try {
-    const body = {
-      from: draft.from,
-      message: draft.message,
-      cardStyle: draft.cardStyle,
-      type: pending.type,
-      x: Number(pending.x.toFixed(4)),
-      y: Number(pending.y.toFixed(4)),
-      ...(draft.photo ? { photo: draft.photo.photo, cutout: draft.photo.cutout, face: draft.photo.face } : {}),
-    };
+    const position = { type: pending.type, x: Number(pending.x.toFixed(4)), y: Number(pending.y.toFixed(4)) };
+    const isStrip = Boolean(stripDraft);
+    const body = isStrip
+      ? { ...position, from: stripDraft.from, message: stripDraft.message, strip: stripDraft.strip }
+      : {
+        ...position,
+        from: draft.from,
+        message: draft.message,
+        cardStyle: draft.cardStyle,
+        ...(draft.photo ? { photo: draft.photo.photo, cutout: draft.photo.cutout, face: draft.photo.face } : {}),
+      };
     const { ornament, authorKey } = await api(`/trees/${encodeURIComponent(tree.id)}/ornaments`, { method: 'POST', body });
     local.rememberCard(tree.id, ornament.id, authorKey, tree.ownerName);
     stopPlacing();
     addOrnament(ornament);
     renderMyCards();
-    $('#draft-message').value = '';
-    $('#char-count').textContent = '0 / 1200';
-    draft.photo = null;
-    toast(`Your card is on ${possessive(tree.ownerName)} tree!`, { art: decorationSvg(ornament.type) });
+    if (isStrip) {
+      pendingStrip.clear();
+      $('#strip-note').value = '';
+      toast(tree.isOwner ? 'Your photo booth strip is on your tree!' : `Your photo booth strip is on ${possessive(tree.ownerName)} tree!`, { art: decorationSvg('photostrip') });
+    } else {
+      $('#draft-message').value = '';
+      $('#char-count').textContent = '0 / 1200';
+      draft.photo = null;
+      toast(`Your card is on ${possessive(tree.ownerName)} tree!`, { art: decorationSvg(ornament.type) });
+    }
   } catch (error) {
     toast(error.message, { error: true });
   } finally {
+    hangingNow = false;
     button.disabled = false;
     button.textContent = 'Hang it on the tree';
   }
@@ -647,6 +735,8 @@ $('#hang-button').addEventListener('click', async () => {
 async function openOrnament(o) {
   if (!o) return;
   const authorKey = local.authorKey(o.id);
+  // Everyone can look at a photo booth strip; its note stays private.
+  if (o.strip && !tree.isOwner && !authorKey) return openStripView(o);
   if (!tree.isOwner && !authorKey) {
     toast(`A ${decorationName(o.type).toLowerCase()} from ${o.from}. Only ${tree.ownerName} can open it.`, { art: decorationSvg(o.type) });
     return;
@@ -689,7 +779,7 @@ function showCard(card, { opened = false, tab = 'theirs' } = {}) {
         <div class="card-photo" id="card-photo"></div>
         <div class="card-text">
           <p class="dear hand">Dear ${owner},</p>
-          <p class="msg hand">${escapeHtml(card.message)}</p>
+          ${card.message ? `<p class="msg hand">${escapeHtml(card.message)}</p>` : ''}
           <p class="sign hand">Love, ${from}</p>
         </div>
       </div>
@@ -766,7 +856,11 @@ function showCard(card, { opened = false, tab = 'theirs' } = {}) {
     if (which === 'together') showTogether(); else showTheirPhoto();
   }
 
-  if (card.photo) {
+  if (card.strip) {
+    photoArea.innerHTML = `<figure class="polaroid strip-view photo-view"><img src="${escapeHtml(card.strip)}" alt="Photo booth strip from ${from}"><figcaption class="hand">${from}</figcaption></figure>`;
+    const fileName = `photo-booth-${card.from.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.jpg`;
+    left.innerHTML = `<a class="btn btn-cream btn-small" href="${escapeHtml(card.strip)}" download="${escapeHtml(fileName)}">${icon('download')} Save strip</a>`;
+  } else if (card.photo) {
     if (viewerIsOwner) {
       photoArea.innerHTML = `<div class="photo-tabs" role="tablist" aria-label="Photo">
         <button type="button" role="tab" data-tab="theirs" aria-selected="true">${icon('camera')} ${from}</button>

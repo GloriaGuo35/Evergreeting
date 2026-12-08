@@ -130,6 +130,18 @@
     dialog.result h2 { font: 22px Georgia, serif; margin: 0 0 12px; }
     .result-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
     .result-actions a { text-decoration: none; }
+    .visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .hang-panel { margin-top: 14px; padding: 14px; border: 1px solid #d9bf8755; border-radius: 12px; background: #d9bf870d; }
+    .hang-panel h3 { font: 18px Georgia, serif; margin: 0 0 4px; }
+    .hang-panel > p { margin: 0 0 10px; color: var(--muted); font-size: 12px; }
+    .hang-trees { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
+    .hang-tree { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; border: 1px solid #f6f0df30; border-radius: 8px; background: #0c1d18; color: var(--cream); padding: 10px 12px; min-height: 44px; font-size: 13px; cursor: pointer; }
+    .hang-tree:hover, .hang-tree:focus-visible { border-color: var(--gold); outline: none; }
+    .hang-tree small { color: var(--muted); font-size: 11px; }
+    .hang-link { display: flex; gap: 8px; flex-wrap: wrap; }
+    .hang-link input { flex: 1; min-width: 180px; background: #0c1d18; color: var(--cream); border: 1px solid #ffffff2b; border-radius: 6px; padding: 9px 10px; font: inherit; font-size: 13px; }
+    .hang-error { color: #ff9b91; font-size: 12px; margin: 8px 0 0; min-height: 1em; }
+    .hang-error:empty { display: none; }
     @media (max-width: 420px) { .booth-cue { top: 40px; padding: 6px 10px; } .booth-cue strong { font-size: 17px; } .countdown { font-size: 64px; right: 14px; top: 36px; } .toolbar { flex-direction: column; align-items: stretch; } .toolbar-actions { justify-content: stretch; } .toolbar-actions > * { flex: 1; justify-content: center; } }
   </style>
 </head>
@@ -223,14 +235,27 @@
     <img id="result-image" alt="">
     <div class="result-actions">
       <button class="ghost-button" type="button" id="result-close">Back to camera</button>
+      <button class="ghost-button" type="button" id="result-hang" hidden aria-expanded="false" aria-controls="hang-panel"><svg aria-hidden="true"><use href="#icon-sparkle"/></svg> Hang it on a tree</button>
       <a class="snapshot" id="result-download" download><svg aria-hidden="true"><use href="#icon-download"/></svg> Download</a>
     </div>
+    <section class="hang-panel" id="hang-panel" hidden aria-labelledby="hang-title">
+      <h3 id="hang-title">Which tree?</h3>
+      <p>Your strip hangs as an ornament, and everyone who visits that tree can see it.</p>
+      <ul class="hang-trees" id="hang-trees"></ul>
+      <form class="hang-link" id="hang-link">
+        <label class="visually-hidden" for="hang-url">Link to a tree</label>
+        <input id="hang-url" placeholder="Or paste a link to a tree" autocomplete="off" inputmode="url">
+        <button class="snapshot" type="submit">Hang it</button>
+      </form>
+      <p class="hang-error" id="hang-error" role="alert"></p>
+    </section>
   </dialog>
   <script type="module">
     import { HatCamera } from '/js/hat-camera.js';
     import { createAccessoryPicker } from '/js/camera-panel.js';
     import { BOOTH_THEMES, composeStrip } from '/js/fx/booth.js';
     import { sfx, sound, installMusic } from '/js/fx/sounds.js';
+    import { local, pendingStrip, escapeHtml, possessive } from '/js/api.js';
 
     const $ = selector => document.querySelector(selector);
     installMusic($('#music-button'));
@@ -379,7 +404,11 @@
 
     const stamp = () => new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
 
-    function showResult(title, src, filename) {
+    function showResult(title, src, filename, { strip = false } = {}) {
+      currentStrip = strip ? src : null;
+      $('#result-hang').hidden = !strip;
+      $('#result-hang').setAttribute('aria-expanded', 'false');
+      $('#hang-panel').hidden = true;
       $('#result-title').textContent = title;
       $('#result-image').src = src;
       $('#result-image').alt = title;
@@ -388,6 +417,83 @@
       $('#result').showModal();
     }
     $('#result-close').addEventListener('click', () => $('#result').close());
+
+    // ---- hanging a photo booth strip on a tree ----
+    let currentStrip = null;
+    // Opened from a tree's "make a photo booth strip" link: offer that tree first.
+    const fromTree = new URLSearchParams(location.search).get('tree');
+
+    function treeIdFromLink(text) {
+      const value = text.trim();
+      if (!value) return null;
+      const match = /\/tree\/([^/?#\s]+)/.exec(value);
+      if (match) return decodeURIComponent(match[1]);
+      return /^[a-z0-9-]{3,40}$/i.test(value) ? value : null;
+    }
+
+    // Smaller copy for the tree: big enough to look sharp as an ornament and when opened.
+    function shrinkForTree(src) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          const scale = Math.min(1, 1100 / img.naturalWidth);
+          const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(img.naturalWidth * scale), height: Math.round(img.naturalHeight * scale) });
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', 0.85));
+        };
+        img.onerror = () => reject(new Error('Couldn’t prepare your strip. Try the photo booth again.'));
+        img.src = src;
+      });
+    }
+
+    async function hangOn(treeId) {
+      const error = $('#hang-error');
+      error.textContent = '';
+      if (!currentStrip) return;
+      try {
+        pendingStrip.save(await shrinkForTree(currentStrip));
+      } catch (e) {
+        error.textContent = e.name === 'QuotaExceededError' ? 'Your browser has no room to carry the strip. Download it instead.' : e.message;
+        return;
+      }
+      camera.stop();
+      location.href = `/tree/${encodeURIComponent(treeId)}?hang=booth`;
+    }
+
+    function renderHangTrees() {
+      let trees = local.knownTrees();
+      if (fromTree) {
+        const known = trees.find(t => t.id === fromTree);
+        trees = [known || { id: fromTree, ownerName: null, mine: false }, ...trees.filter(t => t.id !== fromTree)];
+      }
+      $('#hang-trees').innerHTML = trees.slice(0, 6).map(t => `
+        <li><button class="hang-tree" type="button" data-tree="${escapeHtml(t.id)}">
+          <span>${t.ownerName ? `${escapeHtml(possessive(t.ownerName))} tree` : 'The tree you came from'}</span>
+          <small>${t.mine ? 'yours' : t.id === fromTree ? 'you came from here' : 'visited'}</small>
+        </button></li>`).join('');
+      $('#hang-trees').hidden = !trees.length;
+      $('#hang-panel > p').textContent = trees.length
+        ? 'Your strip hangs as an ornament, and everyone who visits that tree can see it.'
+        : 'Paste the link to the tree. Your strip hangs as an ornament, and everyone who visits that tree can see it.';
+      $('#hang-trees').querySelectorAll('[data-tree]').forEach(button => button.addEventListener('click', () => hangOn(button.dataset.tree)));
+    }
+
+    $('#result-hang').addEventListener('click', () => {
+      const panel = $('#hang-panel');
+      panel.hidden = !panel.hidden;
+      $('#result-hang').setAttribute('aria-expanded', String(!panel.hidden));
+      if (!panel.hidden) {
+        renderHangTrees();
+        $('#hang-error').textContent = '';
+        (panel.querySelector('.hang-tree') || $('#hang-url')).focus();
+      }
+    });
+    $('#hang-link').addEventListener('submit', event => {
+      event.preventDefault();
+      const id = treeIdFromLink($('#hang-url').value);
+      if (!id) { $('#hang-error').textContent = 'That doesn’t look like a tree link. It should look like …/tree/name-abcd.'; return; }
+      hangOn(id);
+    });
 
     async function snap() {
       try {
@@ -458,7 +564,7 @@
         }
         cue.hidden = true;
         const strip = composeStrip(frames, theme, $('#booth-sign').value.trim());
-        showResult('Your photo booth strip', strip.toDataURL('image/jpeg', 0.92), `photo-booth-${stamp()}.jpg`);
+        showResult('Your photo booth strip', strip.toDataURL('image/jpeg', 0.92), `photo-booth-${stamp()}.jpg`, { strip: true });
         announcement.textContent = 'Your strip is ready!';
       } catch (error) {
         announcement.textContent = error.message;

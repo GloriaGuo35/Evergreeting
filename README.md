@@ -25,7 +25,7 @@ The **Hat camera** (`/studio`) puts a Santa hat on every face and reacts to hand
 
 Not sure how a gesture looks? Tap it in the list beside the camera to see its effect.
 
-**Photo booth:** choose *Classic* (4 poses) or *Party* (6 poses), optionally sign it, and press **Photo booth** (or make a frame with your hands). Each pose has a prompt and a countdown, and you get a printable strip to download.
+**Photo booth:** choose *Classic* (4 poses) or *Party* (6 poses), optionally sign it, and press **Photo booth** (or make a frame with your hands). Each pose has a prompt and a countdown, and you get a printable strip to download. Press **Hang it on a tree** to hang the strip on your tree or a friend's as an ornament. Everyone who visits that tree can see it; the note you add stays private to the tree's owner.
 
 Some effects make small sounds, which you can turn off with **Sound on/off**. There is no video recording.
 

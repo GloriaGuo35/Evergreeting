@@ -57,7 +57,7 @@ function loadHandLandmarker() {
     const options = {
       baseOptions: { modelAssetPath: HAND_MODEL, delegate: 'GPU' },
       runningMode: 'VIDEO',
-      numHands: 2,
+      numHands: 8, // up to four people, both hands each
       minHandDetectionConfidence: 0.6,
       minTrackingConfidence: 0.5,
     };
@@ -399,6 +399,30 @@ function drawIdle(ctx, w, h) {
   ctx.fillRect(0, 0, w, h);
 }
 
+/**
+ * Match points to tracks seen before, nearest first, so ids follow people and
+ * hands between frames. A point matches a track only if it moved less than
+ * `reach` times its size. Returns the matched id for each point, or null.
+ */
+function matchNearest(points, tracks, reach) {
+  const pairs = [];
+  points.forEach((q, i) => {
+    for (const [id, t] of tracks) {
+      const distance = Math.hypot(q.x - t.x, q.y - t.y);
+      if (distance < Math.max(q.size, t.size) * reach) pairs.push({ i, id, distance });
+    }
+  });
+  pairs.sort((a, b) => a.distance - b.distance);
+  const ids = new Array(points.length).fill(null);
+  const taken = new Set();
+  for (const { i, id } of pairs) {
+    if (ids[i] !== null || taken.has(id)) continue;
+    ids[i] = id;
+    taken.add(id);
+  }
+  return ids;
+}
+
 export class HatCamera {
   /**
    * @param {HTMLCanvasElement} canvas where the mirrored preview is drawn
@@ -422,7 +446,12 @@ export class HatCamera {
     this.video.muted = true;
     this.video.playsInline = true;
     this.video.setAttribute('playsinline', '');
-    this.faceStates = new Map();
+    this.faceStates = new Map(); // track id -> { transform, lastSeen }
+    this.nextTrackId = 1;
+    this.primaryTrack = null;
+    this.handTracks = new Map(); // hand id -> { x, y, size, lastSeen }
+    this.nextHandId = 1;
+    this.handFrame = 0;
     this.transforms = [];
     this.faces = [];
     this.detectionFrame = 0;
@@ -486,6 +515,7 @@ export class HatCamera {
     this.stream = undefined;
     this.video.srcObject = null;
     this.faceStates.clear();
+    this.handTracks.clear();
     this.transforms = [];
     this.faces = [];
     this.hands = [];
@@ -495,8 +525,18 @@ export class HatCamera {
     this.onStatus({ state: 'off' });
   }
 
-  smooth(index, t) {
-    const previous = this.faceStates.get(index)?.transform;
+  // MediaPipe doesn't keep faces in the same order between frames, so match each
+  // detected face to the nearest face we were already tracking. Otherwise a hat's
+  // smoothing follows the wrong person and hats slide between people.
+  assignTracks(raw) {
+    // Same person if the hat anchor moved less than about one face width.
+    const previous = [...this.faceStates].map(([id, { transform: t }]) => [id, { x: t.x, y: t.y, size: t.width }]);
+    const ids = matchNearest(raw.map(t => ({ x: t.x, y: t.y, size: t.width })), previous, 0.9);
+    return ids.map(id => id ?? this.nextTrackId++);
+  }
+
+  smooth(id, t) {
+    const previous = this.faceStates.get(id)?.transform;
     let transform = { ...t };
     if (previous) {
       // Follow the shortest arc across ±π rather than rotating through a full turn.
@@ -511,7 +551,7 @@ export class HatCamera {
         angle: Math.atan2(Math.sin(angle), Math.cos(angle)),
       };
     }
-    this.faceStates.set(index, { transform, lastSeen: this.detectionFrame });
+    this.faceStates.set(id, { transform, lastSeen: this.detectionFrame });
     return transform;
   }
 
@@ -578,31 +618,43 @@ export class HatCamera {
     return points.map(q => ({ x: (1 - q.x) * w, y: q.y * h }));
   }
 
-  readFaces(result) {
+  readFaces(result, trackIds = []) {
     const shapes = result.faceBlendshapes || [];
-    this.faceInfo = result.faceLandmarks.map((landmarks, i) => {
+    const faces = result.faceLandmarks.map((landmarks, i) => {
       const p = this.toDisplay(landmarks);
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       for (const q of p) { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }
       const score = name => shapes[i]?.categories?.find(c => c.categoryName === name)?.score ?? 0;
       return {
+        id: trackIds[i],
         box: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 },
         mouth: { x: (p[13].x + p[14].x) / 2, y: (p[13].y + p[14].y) / 2 },
         pucker: score('mouthPucker'),
         funnel: score('mouthFunnel'),
       };
-    }).sort((a, b) => b.box.w * b.box.h - a.box.w * a.box.h);
+    });
+    const area = f => f.box.w * f.box.h;
+    faces.sort((a, b) => area(b) - area(a));
+    // The first face is the "main" one for effects. Keep the same person there
+    // unless someone else is clearly bigger, so effects don't flicker between two
+    // similar-sized faces.
+    const current = faces.findIndex(f => f.id != null && f.id === this.primaryTrack);
+    if (current > 0 && area(faces[current]) > area(faces[0]) * 0.75) faces.unshift(...faces.splice(current, 1));
+    this.primaryTrack = faces[0]?.id ?? null;
+    this.faceInfo = faces;
     this.fx.face = this.faceInfo[0]?.box ?? null;
   }
 
+  // Hands get ids that follow them between frames (matched by wrist position),
+  // so with several people in frame each hand keeps its own pose timers.
   readHands(result) {
-    const seen = {};
-    this.hands = result.landmarks.map((landmarks, i) => {
-      let key = result.handedness?.[i]?.[0]?.categoryName || 'hand';
-      seen[key] = (seen[key] || 0) + 1;
-      if (seen[key] > 1) key += seen[key];
-      return { key, p: this.toDisplay(landmarks) };
-    });
+    this.handFrame++;
+    const hands = result.landmarks.map(landmarks => this.toDisplay(landmarks));
+    const now = hands.map(p => ({ x: p[0].x, y: p[0].y, size: Math.hypot(p[0].x - p[9].x, p[0].y - p[9].y) }));
+    const ids = matchNearest(now, [...this.handTracks], 1.5).map(id => id ?? this.nextHandId++);
+    ids.forEach((id, i) => this.handTracks.set(id, { ...now[i], lastSeen: this.handFrame }));
+    for (const [id, track] of this.handTracks) if (this.handFrame - track.lastSeen > 10) this.handTracks.delete(id);
+    this.hands = hands.map((p, i) => ({ key: `hand${ids[i]}`, p }));
   }
 
   /** Run a gesture's effect, as if it had just been recognized. */
@@ -619,7 +671,8 @@ export class HatCamera {
       case 'thumbs': sfx.clink(); fx.cheers(event.x, event.y); break;
       case 'tree': sfx.whoosh(); fx.showTree(); break;
       case 'kiss': fx.kiss(event.x, event.y, event.dir); break;
-      case 'mistletoe': if (fx.hangMistletoe(face ? face.x + face.w / 2 : event.x)) sfx.chime(); break;
+      // Over whoever raised their hand (the event is at their face); a tapped demo uses the main face.
+      case 'mistletoe': if (fx.hangMistletoe(event.who ? event.x : face ? face.x + face.w / 2 : event.x)) sfx.chime(); break;
       case 'caught': sfx.chime(); fx.caught(event.x, event.y); break;
       case 'shake': sfx.shimmer(); fx.snowGlobe(); break;
       default: break;
@@ -642,11 +695,13 @@ export class HatCamera {
       if (this.faceLandmarker && doFace) {
         const result = this.faceLandmarker.detectForVideo(video, now);
         this.faces = result.faceLandmarks;
-        if (this.gestures) this.readFaces(result);
         this.detectionFrame++;
-        this.transforms = this.faces.map((landmarks, index) => this.smooth(index, computeHatTransform(landmarks, this.canvas.width, this.canvas.height)));
-        for (const [index, state] of this.faceStates) {
-          if (this.detectionFrame - state.lastSeen > 10) this.faceStates.delete(index);
+        const raw = this.faces.map(landmarks => computeHatTransform(landmarks, this.canvas.width, this.canvas.height));
+        const trackIds = this.assignTracks(raw);
+        if (this.gestures) this.readFaces(result, trackIds);
+        this.transforms = raw.map((t, i) => this.smooth(trackIds[i], t));
+        for (const [id, state] of this.faceStates) {
+          if (this.detectionFrame - state.lastSeen > 10) this.faceStates.delete(id);
         }
         if (this.faces.length !== this.lastFaceCount) {
           this.lastFaceCount = this.faces.length;
@@ -662,13 +717,21 @@ export class HatCamera {
         const { events, holding, poses } = this.engine.update(this.hands, this.faceInfo, now);
         this.holding = holding;
         this.poses = poses;
-        // Two faces leaning in under the mistletoe.
-        const [a, b] = this.faceInfo;
-        if (a && b && this.fx.mistletoeUp(now) && !this.fx.mistletoe.caught && !this.engine.suppressed.has('mistletoe')) {
-          const ax = a.box.x + a.box.w / 2, bx = b.box.x + b.box.w / 2;
-          const ay = a.box.y + a.box.h / 2, by = b.box.y + b.box.h / 2;
-          if (Math.hypot(ax - bx, ay - by) < ((a.box.w + b.box.w) / 2) * 1.35) {
-            events.push({ type: 'caught', x: (ax + bx) / 2, y: Math.min(a.box.y, b.box.y) });
+        // Any two faces leaning in under the mistletoe.
+        if (this.fx.mistletoeUp(now) && !this.fx.mistletoe.caught && !this.engine.suppressed.has('mistletoe')) {
+          const faces = this.faceInfo;
+          outer: for (let i = 0; i < faces.length; i++) {
+            for (let j = i + 1; j < faces.length; j++) {
+              const a = faces[i].box, b = faces[j].box;
+              const ax = a.x + a.w / 2, bx = b.x + b.w / 2;
+              const ay = a.y + a.h / 2, by = b.y + b.h / 2;
+              const mx = (ax + bx) / 2;
+              // Near each other, and the mistletoe hangs over the pair.
+              if (Math.hypot(ax - bx, ay - by) < ((a.w + b.w) / 2) * 1.35 && Math.abs(this.fx.mistletoe.x - mx) < (a.w + b.w) * 1.5) {
+                events.push({ type: 'caught', x: mx, y: Math.min(a.y, b.y) });
+                break outer;
+              }
+            }
           }
         }
         for (const event of events) this.handleGesture(event);

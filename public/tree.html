@@ -65,6 +65,21 @@
     .drag-ghost { position: fixed; z-index: 200; pointer-events: none; transform: translateX(-50%); filter: drop-shadow(0 10px 10px #0006); }
     .drag-ghost svg { width: 100%; height: 100%; display: block; }
     .drag-ghost.returning { transition: left .25s, top .25s, opacity .25s; opacity: 0; }
+    /* A photo booth strip hangs like a little framed print. */
+    .ornament.is-strip { width: 15%; aspect-ratio: auto; }
+    .strip-art { display: block; width: 100%; }
+    .ornament .strip-art svg, .drag-ghost .strip-art svg { width: 40%; height: auto; margin: 0 auto -1px; display: block; filter: none; }
+    .strip-art img { display: block; width: 100%; height: auto; background: #fffaf0; padding: 3px; border-radius: 2px; box-shadow: 0 5px 8px #0007; transform: rotate(-2.5deg); transition: transform .15s; }
+    .ornament:hover .strip-art img, .ornament:focus-visible .strip-art img { transform: rotate(-2.5deg) scale(1.08); }
+    .ornament:focus-visible .strip-art img { box-shadow: 0 0 0 3px var(--gold); }
+    .ornament.is-strip:hover svg, .ornament.is-strip:focus-visible svg { transform: none; }
+    .strip-preview, .strip-full { display: block; width: 100%; max-height: 52vh; object-fit: contain; border-radius: 8px; background: #0c1d18; margin-bottom: 12px; }
+    .strip-full { max-height: 70vh; margin: 0; }
+    .strip-public { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+    .strip-fields { display: grid; gap: 12px; }
+    .strip-fields textarea.input { min-height: 84px; }
+    .polaroid.strip-view { max-width: 360px; padding-bottom: 30px; }
+    .polaroid.strip-view img { aspect-ratio: auto; object-fit: contain; }
 
     /* Sheets (dialogs) */
     dialog.sheet { width: min(560px, calc(100% - 24px)); max-height: calc(100% - 24px); padding: 0; border: 1px solid #ffffff26; border-radius: 20px; background: var(--panel); color: var(--cream); box-shadow: 0 30px 80px #000a; overflow: auto; }
@@ -306,6 +321,37 @@
       </div>
       <p class="error-text" id="gallery-error" role="alert"></p>
       <button class="btn btn-ghost btn-small" type="button" id="gallery-retry" hidden>Try again</button>
+    </div>
+  </dialog>
+
+  <dialog class="sheet" id="strip-dialog" aria-labelledby="strip-title">
+    <div class="sheet-body">
+      <div class="sheet-head">
+        <div><div class="eyebrow">From the photo booth</div><h2 id="strip-title">Hang your strip</h2></div>
+        <button class="close-btn" type="button" data-close aria-label="Close"></button>
+      </div>
+      <img class="strip-preview" id="strip-preview" alt="Your photo booth strip">
+      <p class="strip-public" id="strip-public"></p>
+      <div class="strip-fields">
+        <div class="field"><label for="strip-from">Your name</label><input class="input" id="strip-from" maxlength="40" autocomplete="given-name"></div>
+        <div class="field"><label for="strip-note" id="strip-note-label">A note (optional)</label><textarea class="input" id="strip-note" maxlength="1200" placeholder="Write something merry…"></textarea></div>
+      </div>
+      <p class="error-text" id="strip-error" role="alert"></p>
+      <div class="sheet-actions">
+        <button class="btn btn-quiet" type="button" id="strip-discard">Don’t hang it</button>
+        <div class="right"><button class="btn btn-primary" type="button" id="strip-next">Choose a spot</button></div>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="sheet" id="strip-view" aria-labelledby="strip-view-title">
+    <div class="sheet-body">
+      <div class="sheet-head">
+        <div><div class="eyebrow">Photo booth strip</div><h2 id="strip-view-title"></h2></div>
+        <button class="close-btn" type="button" data-close aria-label="Close"></button>
+      </div>
+      <img class="strip-full" id="strip-view-img" alt="">
+      <div class="sheet-actions"><span></span><div class="right"><a class="btn btn-cream btn-small" id="strip-view-save" download>Save strip</a></div></div>
     </div>
   </dialog>
 

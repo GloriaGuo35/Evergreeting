@@ -31,7 +31,7 @@ const MODEL_DIR = path.join(DATA_DIR, 'models');
 const CERT_DIR = path.join(DATA_DIR, 'cert');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 
-const DECORATIONS = ['bauble', 'gingerbread', 'candycane', 'star', 'bell', 'stocking', 'present', 'snowflake', 'holly'];
+const DECORATIONS = ['bauble', 'gingerbread', 'candycane', 'star', 'bell', 'stocking', 'present', 'snowflake', 'holly', 'photostrip'];
 const CARD_STYLES = ['classic', 'evergreen', 'snow', 'gold'];
 const MAX_ORNAMENTS = 150;
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
@@ -118,7 +118,12 @@ class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
 
-const publicOrnament = o => ({ id: o.id, type: o.type, x: o.x, y: o.y, from: o.from, createdAt: o.createdAt, hasPhoto: Boolean(o.photo) });
+// A photo booth strip hangs on the tree for every visitor to see, so its picture
+// is public. A card's own photo and message stay private to the owner and author.
+const publicOrnament = o => ({
+  id: o.id, type: o.type, x: o.x, y: o.y, from: o.from, createdAt: o.createdAt, hasPhoto: Boolean(o.photo),
+  ...(o.strip ? { strip: o.strip } : {}),
+});
 
 function findTree(id) {
   const tree = db.trees[id];
@@ -298,16 +303,20 @@ api.post('/trees/:id/ornaments', async (req, res) => {
   const message = cleanText(body.message, 1200);
   const x = Number(body.x);
   const y = Number(body.y);
+  const isStrip = body.type === 'photostrip';
   if (!from) throw new HttpError(400, 'Sign your card so they know who it’s from.');
-  if (!message) throw new HttpError(400, 'Your card is empty. Write a little something first.');
+  // A photo booth strip speaks for itself, so its note is optional.
+  if (!message && !isStrip) throw new HttpError(400, 'Your card is empty. Write a little something first.');
   if (!DECORATIONS.includes(body.type)) throw new HttpError(400, 'Pick a decoration to hang.');
+  if (isStrip && !body.strip) throw new HttpError(400, 'Your photo booth strip is missing. Take it again on the Hat camera.');
   if (!(x >= 0 && x <= 1 && y >= 0 && y <= 1)) throw new HttpError(400, 'Hang your decoration on the tree.');
   const ornament = {
     id: randomId(8),
     type: body.type,
     x, y, from, message,
     cardStyle: CARD_STYLES.includes(body.cardStyle) ? body.cardStyle : 'classic',
-    photo: await cleanPhoto(tree.id, body, 'card'),
+    photo: isStrip ? null : await cleanPhoto(tree.id, body, 'card'),
+    ...(isStrip ? { strip: await saveImage(tree.id, body.strip, 'strip') } : {}),
     authorKey: secret(),
     createdAt: new Date().toISOString(),
   };

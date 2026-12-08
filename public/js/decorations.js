@@ -87,7 +87,16 @@ export const DECORATIONS = [
   { type: 'holly', name: 'Holly sprig' },
 ];
 
-export const decorationName = type => DECORATIONS.find(d => d.type === type)?.name ?? 'Decoration';
+// Not in the tray: a photo booth strip is hung from the Hat camera page.
+ART.photostrip = `${string(12)}
+    <rect x="13" y="12" width="38" height="62" rx="2" fill="#fffaf0" stroke="#d9bf87" stroke-width="1.2"/>
+    <rect x="17" y="16" width="14" height="11" fill="#5d8fc2"/><rect x="33" y="16" width="14" height="11" fill="#c3343a"/>
+    <rect x="17" y="31" width="14" height="11" fill="#2f6f4f"/><rect x="33" y="31" width="14" height="11" fill="#b48a3c"/>
+    <path d="M18 52h28M18 57h18" stroke="#b3262d" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M26 66c-4-3-7-1-6 1s5 1 6-1Zm0 0c4-3 7-1 6 1s-5 1-6-1Z" fill="#d7343a"/>`;
+const EXTRA_NAMES = { photostrip: 'Photo booth strip' };
+
+export const decorationName = type => DECORATIONS.find(d => d.type === type)?.name ?? EXTRA_NAMES[type] ?? 'Decoration';
 
 export function decorationSvg(type) {
   return `<svg viewBox="0 0 64 80" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">${ART[type] ?? ART.bauble}</svg>`;
