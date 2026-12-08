@@ -1,4 +1,4 @@
-// Talking to the laptop server, and remembering keys on this device.
+// Talking to the server, and remembering keys on this device.
 
 const STORE = 'santa-studio';
 
@@ -41,7 +41,7 @@ export async function api(path, { method = 'GET', body, ownerKey, authorKey } = 
   try {
     response = await fetch(`/api${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch {
-    throw new Error('Couldn’t reach the laptop. Check you’re still on the same hotspot.');
+    throw new Error('Couldn’t reach the server. Check your connection and try again.');
   }
   if (response.status === 204) return null;
   const data = await response.json().catch(() => ({}));

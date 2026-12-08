@@ -3,7 +3,11 @@
 // Serves the site over plain HTTP (for the laptop, at http://localhost) and HTTPS
 // with a self-signed certificate (for phones on the same hotspot: browsers only
 // allow the camera on localhost or HTTPS). Trees, cards and photos are stored in
-// ./data so they survive a restart.
+// ./data (or DATA_DIR) so they survive a restart.
+//
+// Hosted mode: when PUBLIC_URL (or Render's RENDER_EXTERNAL_URL) is set, the app
+// runs behind the host's HTTPS proxy, so it serves plain HTTP on PORT only and
+// share links use the public URL.
 
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -18,8 +22,10 @@ const selfsigned = require('selfsigned');
 
 const HTTP_PORT = Number(process.env.PORT || 3000);
 const HTTPS_PORT = Number(process.env.HTTPS_PORT || 3443);
+const PUBLIC_URL = (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/+$/, '');
+const HOSTED = Boolean(PUBLIC_URL);
 const ROOT = __dirname;
-const DATA_DIR = path.join(ROOT, 'data');
+const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(ROOT, 'data');
 const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
 const MODEL_DIR = path.join(DATA_DIR, 'models');
 const CERT_DIR = path.join(DATA_DIR, 'cert');
@@ -35,7 +41,7 @@ const MODELS = {
   'hand_landmarker.task': 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
 };
 
-for (const dir of [DATA_DIR, UPLOAD_DIR, MODEL_DIR, CERT_DIR]) fs.mkdirSync(dir, { recursive: true });
+for (const dir of [DATA_DIR, UPLOAD_DIR, MODEL_DIR, ...(HOSTED ? [] : [CERT_DIR])]) fs.mkdirSync(dir, { recursive: true });
 
 // ---------- Storage ----------
 
@@ -43,7 +49,7 @@ let db = { trees: {} };
 try {
   db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
 } catch (error) {
-  if (error.code !== 'ENOENT') console.warn('Could not read data/db.json, starting fresh:', error.message);
+  if (error.code !== 'ENOENT') console.warn('Could not read db.json, starting fresh:', error.message);
 }
 
 let saveTimer;
@@ -185,6 +191,7 @@ async function loadCertificate() {
 
 const app = express();
 app.disable('x-powered-by');
+if (HOSTED) app.set('trust proxy', 1);
 app.use(express.json({ limit: '12mb' }));
 app.use((req, res, next) => {
   res.set('X-Content-Type-Options', 'nosniff');
@@ -233,7 +240,9 @@ app.get('/models/:name', async (req, res) => {
 const api = express.Router();
 
 api.get('/info', (req, res) => {
+  if (HOSTED) return res.json({ hosted: true, publicUrl: PUBLIC_URL, lanUrls: [{ url: PUBLIC_URL, name: 'online' }] });
   res.json({
+    hosted: false,
     httpPort: HTTP_PORT,
     httpsPort: HTTPS_PORT,
     lanUrls: lanAddresses().map(a => ({ url: `https://${a.address}:${HTTPS_PORT}`, name: a.name })),
@@ -352,7 +361,7 @@ app.use((error, req, res, next) => {
   if (res.headersSent) return next(error);
   const status = error.status || error.statusCode || 500;
   if (status >= 500) console.error(error);
-  const message = status === 413 ? 'That photo is too large.' : status >= 500 ? 'Something went wrong on the laptop. Try again.' : error.message;
+  const message = status === 413 ? 'That photo is too large.' : status >= 500 ? (HOSTED ? 'Something went wrong on the server. Try again.' : 'Something went wrong on the laptop. Try again.') : error.message;
   if (req.path.startsWith('/api')) return res.status(status).json({ error: message });
   res.status(status).send(message);
 });
@@ -360,6 +369,13 @@ app.use((error, req, res, next) => {
 // ---------- Start ----------
 
 (async () => {
+  if (HOSTED) {
+    http.createServer(app).listen(HTTP_PORT, () => {
+      console.log(`\n  🎄  Evergreetings is running at ${PUBLIC_URL} (port ${HTTP_PORT}, data in ${DATA_DIR})\n`);
+    });
+    for (const name of Object.keys(MODELS)) ensureModel(name).catch(error => console.warn(`  (Could not download ${name} yet: ${error.message})`));
+    return;
+  }
   http.createServer(app).listen(HTTP_PORT, () => {});
   const credentials = await loadCertificate();
   https.createServer(credentials, app).listen(HTTPS_PORT, () => {

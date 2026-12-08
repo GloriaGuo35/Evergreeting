@@ -153,7 +153,7 @@ async function renderOwnerAside() {
     <section class="panel owner-share">
       <p class="section-label">Share your tree</p>
       <h2>Invite friends to <em>decorate</em></h2>
-      <p class="hint">Friends need to be on the same Wi-Fi or hotspot as this laptop. They can scan this code or open the link.</p>
+      <p class="hint" id="share-hint">Friends need to be on the same Wi-Fi or hotspot as this laptop. They can scan this code or open the link.</p>
       <div class="qr-wrap"><img class="qr" id="qr" alt="QR code linking to your tree"></div>
       <div class="link-row">
         <label class="visually-hidden" for="share-link">Link to your tree</label>
@@ -197,7 +197,10 @@ async function renderOwnerAside() {
 
   const info = await api('/info').catch(() => ({ lanUrls: [] }));
   const isLanPage = location.protocol === 'https:' && !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
-  const bases = isLanPage
+  if (info.hosted) $('#share-hint').textContent = 'Friends can scan this code or open the link on their phones, from anywhere.';
+  const bases = info.hosted
+    ? info.lanUrls
+    : isLanPage
     ? [{ url: location.origin, name: 'this network' }, ...info.lanUrls.filter(u => u.url !== location.origin)]
     : info.lanUrls;
   const select = $('#address-select');

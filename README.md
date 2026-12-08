@@ -71,6 +71,13 @@ This is expected. The traffic is still encrypted, and it only travels between yo
 * Some hotspots and guest Wi-Fi networks block devices from talking to each other ("client isolation"). A phone's personal hotspot usually works.
 * If the laptop's address changed (for example, you switched networks), restart `npm start` and use the new address it prints.
 
+## Put it online (Render)
+
+`render.yaml` sets up a Render web service with a 1 GB persistent disk (Starter plan). Open
+https://render.com/deploy?repo=https://github.com/GloriaGuo35/Evergreeting, sign in, and apply the blueprint.
+
+Online, the server runs in *hosted mode*: Render provides HTTPS, so there's no self-signed certificate warning, share links use the public URL, and trees, cards and photos are stored on the disk at `DATA_DIR`. Hosted mode turns on when `PUBLIC_URL` (or Render's `RENDER_EXTERNAL_URL`) is set.
+
 ## Privacy
 
 * Cards and photos are stored only on the laptop, in `data/`. Delete that folder to start fresh.

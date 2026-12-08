@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: evergreetings
+    runtime: node
+    plan: starter
+    buildCommand: npm ci --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATA_DIR
+        value: /var/data
+    disk:
+      name: evergreetings-data
+      mountPath: /var/data
+      sizeGB: 1
